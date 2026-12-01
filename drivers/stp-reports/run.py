@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""stp-reports — load treatment plant EFFLUENT REPORTS into `water.effluent_report` (+ the limits as `water.effluent_standard`).
+"""stp-reports — load treatment plant EFFLUENT REPORTS into `water.effluent_report` (limits come from the register).
 
 Input (REPORT_FILE_ID, a JSON file in the filestore) is the STP Monitor's report contract:
   {meta: {period, periodLabel, issuedOn, issuedBy, ...},
