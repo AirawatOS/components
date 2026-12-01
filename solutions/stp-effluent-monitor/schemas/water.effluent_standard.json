@@ -1,13 +1,15 @@
 {
  "title": "water.effluent_standard",
- "description": "Discharge limits a treatment plant's outlet is checked against, with the authority that set them.",
+ "description": "One source profile of discharge benchmarks (a rule, notification, judicial order, regulator sheet or laboratory header) with its limits exactly as published: comparator, basis, unit, level and condition kept; a parameter not listed is not specified.",
  "type": "object",
  "x-kind": "record",
  "additionalProperties": false,
  "required": [
   "schema",
   "id",
+  "key",
   "name",
+  "instrument_type",
   "limits"
  ],
  "properties": {
@@ -24,6 +26,10 @@
     "null"
    ]
   },
+  "key": {
+   "type": "string",
+   "pattern": "^[a-z0-9-]+$"
+  },
   "name": {
    "type": "string"
   },
@@ -33,7 +39,26 @@
     "null"
    ]
   },
-  "legal_basis": {
+  "instrument": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "instrument_type": {
+   "type": "string",
+   "enum": [
+    "general_rule",
+    "notification",
+    "judicial_order",
+    "regulator_sheet",
+    "regulator_filing",
+    "laboratory_header",
+    "consent",
+    "other"
+   ]
+  },
+  "issued_on": {
    "type": [
     "string",
     "null"
@@ -45,162 +70,202 @@
     "null"
    ]
   },
+  "effective_to": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "jurisdiction": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
   "applies_to": {
    "type": [
     "string",
     "null"
    ]
   },
-  "limits": {
-   "type": "object",
+  "disposal_route": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "area_category": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "status": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "in_force",
+    "under_appeal",
+    "reference",
+    "superseded",
+    null
+   ]
+  },
+  "citation": {
+   "type": [
+    "object",
+    "null"
+   ],
    "additionalProperties": false,
    "properties": {
-    "ph": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
-     }
+    "source_ref": {
+     "type": [
+      "string",
+      "null"
+     ]
     },
-    "tss": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
-     }
+    "title": {
+     "type": [
+      "string",
+      "null"
+     ]
     },
-    "bod": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
-     }
+    "locator": {
+     "type": [
+      "string",
+      "null"
+     ]
     },
-    "cod": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
-     }
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "notes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "register": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
     },
-    "og": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
-     }
-    },
-    "nh3": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
-     }
-    },
-    "po4": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
-     }
-    },
-    "fc": {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "min": {
-       "type": [
-        "number",
-        "null"
-       ]
-      },
-      "max": {
-       "type": [
-        "number",
-        "null"
-       ]
-      }
+    "edition": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "limits": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "parameter",
+     "comparator"
+    ],
+    "properties": {
+     "parameter": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "description": "Parameter code, matching the measured-value keys (ph, tss, bod, cod, og, nh3, po4, fc, tn, tp, tkn, ...)."
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "unit": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "basis": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Chemical / analytical basis as printed (e.g. 'NH4-N', 'as N', 'PO4-P', '3 days at 27°C'). Different bases are not interchangeable."
+     },
+     "comparator": {
+      "type": "string",
+      "enum": [
+       "lt",
+       "le",
+       "max",
+       "range",
+       "text"
+      ],
+      "description": "As printed: lt '<' (equal fails), le '≤', max (no comparator printed; a maximum), range (min–max inclusive), text (qualitative / test criterion)."
+     },
+     "min": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "max": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "level": {
+      "type": "string",
+      "enum": [
+       "limit",
+       "permissible",
+       "desirable"
+      ]
+     },
+     "condition": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "When this limit applies (e.g. 'Discharge into ponds or lakes')."
+     },
+     "text": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
      }
     }
-   },
-   "description": "Per parameter: min and/or max (units as in water.effluent_report)."
+   }
+  },
+  "document": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "id of the source document (knowledge.document), when stored."
   },
   "source": {
    "type": [

@@ -22,9 +22,11 @@ store = {}
 cx = Ctx.in_memory(store, T)
 pf = cx.file.put(open(os.path.join(HERE, "data", "djb-wtp-stp.geojson"), "rb").read())
 rf = cx.file.put(open(os.path.join(HERE, "data", "dpcc-stp-2026-09.json"), "rb").read())
-os.environ.update({"PLANTS_FILE_ID": pf, "REPORT_FILE_ID": rf, "OPERATOR": "Delhi Jal Board",
+sf = cx.file.put(open(os.path.join(HERE, "data", "stp-benchmark-register-2026-11-03.json"), "rb").read())
+os.environ.update({"PLANTS_FILE_ID": pf, "REPORT_FILE_ID": rf, "STANDARDS_FILE_ID": sf, "STANDARD_KEY": "dpcc-lab-report-header",
+                   "OPERATOR": "Delhi Jal Board",
                    "SITE_KEYS": json.dumps({"Delhi Gate Nalla": "delhi-gate", "Dr. Sen Nursing Home": "sen-nursing-home"})})
-for d in ("stp-plants", "stp-reports"):
+for d in ("effluent-standards", "stp-plants", "stp-reports"):
     aos.driver._main = None
     m = load(os.path.join(ROOT, "drivers", d, "run.py"), d.replace("-", "_"))
     tok = _current.set(cx)
@@ -53,10 +55,26 @@ check("Yamuna Vihar Phase I and Phase III OLMS as printed in the report (identic
       yv["160"]["phases"][0]["olms"] == yv["159"]["phases"][0]["olms"] == {"ph": 7.33, "tss": 27.35, "bod": 18.7, "cod": 80.06, "nh3": 29.07})
 ch = [r for r in reps if r["site_key"] == "chilla"][0]["phases"][0]
 check("Chilla: meeting (lab sample), OLMS TSS 29.9 kept as reported", ch["status"] == "meeting" and ch["olms"]["tss"] == 29.9)
-check("one standard with the eight limits", len(stds) == 1 and set(stds[0]["limits"]) == {"ph", "tss", "bod", "cod", "og", "nh3", "po4", "fc"}
-      and stds[0]["limits"]["bod"]["max"] == 10 and stds[0]["limits"]["ph"]["min"] == 6.5)
+S = {o["key"]: o for o in stds}
+check("the register: 11 source profiles, 149 limits", len(stds) == 11 and sum(len(o["limits"]) for o in stds) == 149, "%d / %d" % (len(stds), sum(len(o["limits"]) for o in stds)))
+check("Schedule VI: all 34 entries for inland surface water", len(S["schedule-vi-inland-surface-water"]["limits"]) == 34)
+lim = lambda k, p, lvl=None: [l for l in S[k]["limits"] if l["parameter"] == p and (lvl is None or l["level"] == lvl)]
+check("strict comparators kept: MoEFCC 2017 TSS <50 (metro) / <100 (other), FC <1000",
+      lim("moefcc-2017-stp-metro", "tss")[0]["comparator"] == "lt" and lim("moefcc-2017-stp-metro", "tss")[0]["max"] == 50
+      and lim("moefcc-2017-stp-other", "tss")[0]["max"] == 100 and lim("moefcc-2017-stp-other", "fc")[0]["comparator"] == "lt")
+check("DPCC sheet FC is '<230', the 2024 filing '≤230'", lim("dpcc-standards-sheet", "fc")[0]["comparator"] == "lt" and lim("dpcc-filing-2024-04-24", "fc")[0]["comparator"] == "le")
+check("NGT 2019: FC desirable 100 and permissible 230; TP 1 only for ponds/lakes",
+      lim("ngt-2019-oa-1069-2018", "fc", "desirable")[0]["max"] == 100 and lim("ngt-2019-oa-1069-2018", "fc", "permissible")[0]["max"] == 230
+      and lim("ngt-2019-oa-1069-2018", "tp")[0]["condition"] == "Discharge into ponds or lakes")
+check("bases kept distinct: DPCC sheet NH4-N and PO4-P; lab header 'ammoniacal nitrogen' and 'as P'",
+      lim("dpcc-standards-sheet", "nh3")[0]["basis"] == "NH4-N" and lim("dpcc-standards-sheet", "po4")[0]["basis"] == "PO4-P"
+      and lim("dpcc-lab-report-header", "nh3")[0]["basis"] == "ammoniacal nitrogen")
+check("not specified is absent, not zero: MoEFCC 2017 has no COD; lab header has no total nitrogen",
+      not lim("moefcc-2017-stp-metro", "cod") and not lim("dpcc-lab-report-header", "tn"))
+check("every report references the lab-header profile, which exists",
+      all(r.get("standard") == "ds:new-delhi:water/effluent_standard/dpcc-lab-report-header" for r in reps) and "dpcc-lab-report-header" in S)
 before = len(store)
-for d in ("stp-plants", "stp-reports"):
+for d in ("effluent-standards", "stp-plants", "stp-reports"):
     aos.driver._main = None
     load(os.path.join(ROOT, "drivers", d, "run.py"), d.replace("-", "_") + "_2")
     tok = _current.set(cx)

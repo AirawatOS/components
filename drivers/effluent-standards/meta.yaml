@@ -1,0 +1,17 @@
+# effluent-standards (kind=driver) — a BENCHMARK REGISTER of discharge standards (general rules, STP notifications,
+# judicial orders, regulator sheets / filings, laboratory headers) from an uploaded JSON into `water.effluent_standard`,
+# one record per source profile, limits exactly as published (comparator, basis, unit, level, condition). No limits in
+# code; a new register edition is a new file. Confined — only I/O is the broker.
+component_id: ds:airawatdeveloper:driver/effluent-standards
+kind: driver
+version: 0.1.0
+provider: ds:airawatdeveloper:developer
+display_name: Effluent Standards Register
+entrypoint: run.py
+confinement_min: L1
+reads: []
+writes: [water.effluent_standard]
+files: [get]
+config: [STANDARDS_FILE_ID, SOURCE]
+scopes:
+  - { verb: write, scope: water.effluent_standard }

@@ -15,10 +15,13 @@ members:
   - { ref: water.treatment_plant@0.1.0,   kind: schema, layer: network }
   - { ref: water.effluent_report@0.1.0,   kind: schema, layer: network }
   - { ref: water.effluent_standard@0.1.0, kind: schema, layer: network }
+  - { ref: ds:airawatdeveloper:driver/effluent-standards, kind: driver }
   - { ref: ds:airawatdeveloper:driver/stp-plants,  kind: driver }
   - { ref: ds:airawatdeveloper:driver/stp-reports, kind: driver }
   - { ref: ds:airawatdeveloper:app/stp-monitor,    kind: app }
 inputs:                      # per-install data the administrator provides
   - { env: PLANTS_FILE_ID, for: stp-plants,  required: true,  hint: "GeoJSON FeatureCollection of plant points (e.g. converted from the utility's shapefile)" }
   - { env: SITE_KEYS,      for: stp-plants,  required: false, hint: "JSON {plant name: report key} where the names differ" }
+  - { env: STANDARDS_FILE_ID, for: effluent-standards, required: true, hint: "the benchmark register JSON (sources, limits as published)" }
   - { env: REPORT_FILE_ID, for: stp-reports, required: true,  hint: "the laboratory report JSON (contract in README.md)" }
+  - { env: STANDARD_KEY,   for: stp-reports, required: false, hint: "register profile the laboratory printed, e.g. dpcc-lab-report-header" }

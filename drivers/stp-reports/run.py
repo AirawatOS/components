@@ -9,6 +9,9 @@ Input (REPORT_FILE_ID, a JSON file in the filestore) is the STP Monitor's report
 The same shape a laboratory's daily API returns later (a fetch driver can replace the file). Generic: no plant, city or
 laboratory is named in code. One record per report number (idempotent re-runs). A site with no plant record yet (no
 location in the plant layer) gets a plant record WITHOUT a location, so its reports are never orphaned.
+The LIMITS are not taken from this file: they come from the benchmark register (driver effluent-standards ->
+water.effluent_standard). STANDARD_KEY names the profile the laboratory printed on its reports; each report references
+it, and if the limits printed in the file differ from that profile the run says so (it never overwrites the register).
 """
 import os, re, json
 from aos import driver, ctx
@@ -37,21 +40,32 @@ def _phase(p):
         "olms_note": p.get("olmsNote")}.items() if v is not None or k in ("inlet", "outlet", "olms")}
 
 
-def report_rows(doc, tenant, existing_plants=(), standard_name=None, authority=None, legal_basis=None, source=None, now=None):
-    """The report file -> (standard row, plant stub rows, report rows). Pure (testable)."""
+def printed_vs_register(printed, standard):
+    """Compare the limits printed in the report file with the register profile. Returns a list of differences."""
+    if not standard:
+        return ["the register profile is not loaded yet (run effluent-standards first)"]
+    reg = {}
+    for l in standard.get("limits") or []:
+        reg.setdefault(l["parameter"], l)
+    diffs = []
+    for k, v in (printed or {}).items():
+        r = reg.get(k)
+        if r is None:
+            diffs.append("%s printed but not in the profile" % k); continue
+        for side in ("min", "max"):
+            if v.get(side) is not None and r.get(side) is not None and float(v[side]) != float(r[side]):
+                diffs.append("%s %s: printed %s, register %s" % (k, side, v[side], r[side]))
+    return diffs
+
+
+def report_rows(doc, tenant, existing_plants=(), standard_key=None, source=None, now=None):
+    """The report file -> (plant stub rows, report rows). Pure (testable). Limits are NOT written here."""
     meta = doc.get("meta") or {}
     period = str(meta.get("period") or "")
     if not re.match(r"^\d{4}-\d{2}$", period):
         raise ValueError("meta.period must be YYYY-MM (got %r)" % period)
     issuer = meta.get("issuedBy")
-    std_id = "ds:%s:water/effluent_standard/%s" % (tenant, slug(standard_name or authority or issuer or "default"))
-    limits = {k: {kk: (float(vv) if isinstance(vv, (int, float)) else None) for kk, vv in v.items() if kk in ("min", "max")}
-              for k, v in (doc.get("standards") or {}).items() if k in PARAMS and isinstance(v, dict)}
-    standard = {k: v for k, v in {
-        "schema": "water.effluent_standard", "id": std_id, "tenant": tenant,
-        "name": standard_name or "Effluent standards for sewage treatment plants",
-        "authority": authority or issuer, "legal_basis": legal_basis, "applies_to": "STP outlet",
-        "limits": limits, "source": source, "observed_at": now}.items() if v is not None}
+    std_id = "ds:%s:water/effluent_standard/%s" % (tenant, standard_key) if standard_key else None
     have = set(existing_plants)
     stubs, reports = [], []
     for site in doc.get("sites") or []:
@@ -73,7 +87,7 @@ def report_rows(doc, tenant, existing_plants=(), standard_name=None, authority=N
                 "unit": r.get("tab"), "period": period, "sampling_date": r.get("samplingDate"),
                 "issued_on": meta.get("issuedOn"), "issued_by": issuer, "status": worst, "phases": phases,
                 "standard": std_id, "source": source, "observed_at": now}.items() if v is not None or k == "unit"})
-    return standard, stubs, reports
+    return stubs, reports
 
 
 @driver.main
@@ -87,16 +101,20 @@ def run():
         print("FAIL: REPORT_FILE_ID %s not found in the filestore." % fid); return 1
     doc = json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
     plants = [(r.get("object") or r).get("id") for r in ctx.facts("water.treatment_plant").list()]
-    std, stubs, reps = report_rows(doc, T, plants, os.environ.get("STANDARD_NAME"), os.environ.get("STANDARD_AUTHORITY"),
-                                   os.environ.get("LEGAL_BASIS"), os.environ.get("SOURCE"),
-                                   ctx.now() if hasattr(ctx, "now") else None)
-    w = (ctx.write_many([std]) or 0) + (ctx.write_many(stubs) or 0 if stubs else 0) + (ctx.write_many(reps) or 0)
+    skey = (os.environ.get("STANDARD_KEY") or "").strip() or None
+    stubs, reps = report_rows(doc, T, plants, skey, os.environ.get("SOURCE"), ctx.now() if hasattr(ctx, "now") else None)
+    if skey:
+        std = next(((r.get("object") or r) for r in ctx.facts("water.effluent_standard").list()
+                    if (r.get("object") or r).get("key") == skey), None)
+        for d in printed_vs_register(doc.get("standards"), std):
+            print("[stp-reports] NOTE limits printed in the report vs register profile %s: %s" % (skey, d))
+    w = (ctx.write_many(stubs) or 0 if stubs else 0) + (ctx.write_many(reps) or 0)
     by = {}
     for r in reps:
         by[r["status"]] = by.get(r["status"], 0) + 1
     print("[stp-reports] period %s: %d reports (%s) for %d sites; %d plants without a location added; standard %s; %d written"
           % (doc["meta"]["period"], len(reps), ", ".join("%s %d" % kv for kv in sorted(by.items())),
-             len({r["plant"] for r in reps}), len(stubs), std["id"].rsplit("/", 1)[-1], w))
+             len({r["plant"] for r in reps}), len(stubs), skey or "(none)", w))
     return 0
 
 

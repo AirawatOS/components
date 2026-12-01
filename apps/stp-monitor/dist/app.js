@@ -34,12 +34,11 @@ const DataService = {
           remark: p.remark, inlet: p.inlet || {}, outlet: p.outlet || {}, olms: p.olms || null, olmsNote: p.olms_note })),
       });
     });
-    const std = (data.standards.find((s) => reps.some((r) => r.standard === s.id)) || data.standards[0] || {});
+    const labStandard = data.standards.find((s) => reps.some((r) => r.standard === s.id)) || null;   // the profile the laboratory printed
     const issued = reps.map((r) => r.issued_on).filter(Boolean).sort().pop();
     return {
       meta: { period, periodLabel: PERIOD_FMT(period), issuedOn: issued, issuedBy: (reps.find((r) => r.issued_by) || {}).issued_by || '' },
-      standards: std.limits || {}, standardName: std.name || '', authority: std.authority || '',
-      sites: [...sites.values()],
+      labStandard, sites: [...sites.values()],
     };
   },
 };
@@ -70,15 +69,44 @@ const fmtDate = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN',
 const fmtNum = (v) => (v === null || v === undefined ? '–' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }));
 const capNum = (c) => (typeof c === 'number' ? c : String(c).split(/[^0-9.]+/).filter(Boolean).reduce((a, b) => a + Number(b), 0));
 
-let STANDARDS = {};
+/* ---------- benchmarks (from the governed register, water.effluent_standard) ----------
+ * CMP = the profile being compared against; null = show the LABORATORY'S OWN FINDING (the report's status).
+ * Comparators are applied as published: lt '<' (equal fails), le '≤', max (no comparator printed; a maximum), range.
+ * Conditional limits (e.g. ponds/lakes) and 'desirable' levels are shown but do not decide pass/fail.
+ * A parameter the profile requires but the report did not measure is insufficient evidence, never compliance. */
+let CMP = null;
+let LIMITS = {};
+const CMP_SIGN = { lt: '<', le: '≤', max: 'max', range: '', text: '' };
+function setProfile(std) {
+  LIMITS = {};
+  ((std && std.limits) || []).forEach((l) => { (LIMITS[l.parameter] = LIMITS[l.parameter] || []).push(l); });
+}
+const decisive = (k) => (LIMITS[k] || []).find((l) => !l.condition && l.level !== 'desirable' && l.comparator !== 'text');
+function fails(l, v) {
+  if (l.comparator === 'range') return v < l.min || v > l.max;
+  if (l.comparator === 'lt') return v >= l.max;
+  return v > l.max;
+}
 function exceeds(k, v) {
   if (v === null || v === undefined) return false;
-  const s = STANDARDS[k];
-  if (!s) return false;
-  if (s.min !== undefined && v < s.min) return true;
-  return s.max !== undefined && v > s.max;
+  const l = decisive(k);
+  return !!l && fails(l, v);
 }
-const phaseStatus = (p) => FROM_API[p.status] || 'orange';
+function computedPhase(p) {
+  if (!p.sampled) return 'orange';
+  let worst = 'green';
+  Object.keys(LIMITS).forEach((k) => {
+    const l = decisive(k); if (!l) return;
+    const v = p.outlet ? p.outlet[k] : null;
+    if (v === null || v === undefined) { if (worst === 'green') worst = 'orange'; return; }
+    if (fails(l, v)) worst = 'red';
+  });
+  return worst;
+}
+const notMeasured = (p) => Object.keys(LIMITS).filter((k) => decisive(k) && !PARAMS.some((m) => m.k === k) && !(p.outlet && p.outlet[k] != null))
+  .map((k) => LIMITS[k][0].label || k);
+const phaseStatus = (p) => (CMP ? computedPhase(p) : (FROM_API[p.status] || 'orange'));
+const statusText = (k, long) => (k === 'orange' && CMP ? (long ? 'Insufficient evidence' : 'Insufficient') : (long ? STATUS[k].label : STATUS[k].short));
 const siteStatus = (site) => {
   let worst = 'green';
   site.reports.forEach((r) => r.phases.forEach((p) => { const s = phaseStatus(p); if (RANK[s] > RANK[worst]) worst = s; }));
@@ -88,10 +116,16 @@ const siteCapacity = (site) => site.reports.reduce((a, r) => a + r.phases.reduce
 
 /* ---------- popup HTML ---------- */
 function limitText(k) {
-  const s = STANDARDS[k];
-  if (!s) return '–';
-  if (s.min != null && s.max != null) return `${fmtNum(s.min)}–${fmtNum(s.max)}`;
-  return s.max != null ? `≤ ${fmtNum(s.max)}` : `≥ ${fmtNum(s.min)}`;
+  const ls = LIMITS[k];
+  if (!ls || !ls.length) return '<span class="ns" title="Not specified in this profile (not zero)">NS</span>';
+  return ls.map((l) => {
+    let t = l.comparator === 'range' ? `${fmtNum(l.min)}–${fmtNum(l.max)}`
+      : l.comparator === 'text' ? esc(l.text) : `${CMP_SIGN[l.comparator]} ${fmtNum(l.max)}`;
+    if (l.level === 'desirable') t += ' <small>desirable</small>';
+    if (l.condition) t += ` <small>${esc(l.condition)}</small>`;
+    if (l.basis) t += `<small>${esc(l.basis)}</small>`;
+    return t;
+  }).join('<br>');
 }
 function valueCell(k, v, kind) {
   if (v === null || v === undefined) return '<td class="na">–</td>';
@@ -101,7 +135,7 @@ function valueCell(k, v, kind) {
 }
 function phaseHTML(p) {
   const st = phaseStatus(p);
-  let h = `<section class="phase s-${st}"><div class="phase-h"><b>${esc(p.label)}</b><span class="cap">${esc(p.capacityMGD)} MGD</span><span class="pill s-${st}">${STATUS[st].short}</span></div>`;
+  let h = `<section class="phase s-${st}"><div class="phase-h"><b>${esc(p.label)}</b><span class="cap">${esc(p.capacityMGD)} MGD</span><span class="pill s-${st}">${statusText(st)}</span></div>`;
   if (!p.sampled) return h + `<p class="remark s-orange">${esc(p.remark)}</p></section>`;
   h += `<div class="tbl-wrap"><table class="params"><thead><tr><th>Parameter</th><th>Limit</th><th>Inlet</th><th>Outlet</th><th>OLMS</th></tr></thead><tbody>`;
   PARAMS.forEach((m) => {
@@ -109,7 +143,9 @@ function phaseHTML(p) {
     h += `<tr><td class="pn">${m.label}${m.unit ? `<small>${m.unit}</small>` : ''}</td><td class="lim">${limitText(m.k)}</td>${valueCell(m.k, p.inlet[m.k], 'inlet')}${valueCell(m.k, p.outlet[m.k], 'out')}${valueCell(m.k, ol, 'olms')}</tr>`;
   });
   h += `</tbody></table></div>`;
-  h += `<p class="remark s-${st}">${esc(p.remark)}</p>`;
+  const nm = CMP ? notMeasured(p) : [];
+  if (nm.length) h += `<p class="note">Required by this profile but not measured in the report: ${esc(nm.join(', '))} — insufficient evidence.</p>`;
+  h += `<p class="remark s-${FROM_API[p.status] || 'orange'}">${CMP ? 'Laboratory remark: ' : ''}${esc(p.remark)}</p>`;
   if (p.olmsNote) h += `<p class="note">${esc(p.olmsNote)}</p>`;
   return h + '</section>';
 }
@@ -117,7 +153,7 @@ function siteHTML(site, readings) {
   const st = siteStatus(site);
   const multi = site.reports.length > 1;
   let h = `<div class="pp"><div class="pp-head"><h3 id="modalTitle">${esc(site.name)}</h3>
-    <p class="pp-meta"><span class="pill s-${st}">${STATUS[st].label}</span>&nbsp; ${esc(readings.meta.periodLabel)} · ${siteCapacity(site)} MGD installed</p></div><div class="pp-body">`;
+    <p class="pp-meta"><span class="pill s-${st}">${statusText(st, true)}</span>&nbsp; ${esc(readings.meta.periodLabel)} · ${siteCapacity(site)} MGD installed</p></div><div class="pp-body">`;
   if (multi) {
     h += `<div class="tabs" role="tablist">` + site.reports.map((r, i) => {
       const rs = r.phases.reduce((w, p) => (RANK[phaseStatus(p)] > RANK[w] ? phaseStatus(p) : w), 'green');
@@ -128,7 +164,10 @@ function siteHTML(site, readings) {
     h += `<div class="panel" data-i="${i}" ${multi && i > 0 ? 'hidden' : ''}>
       <p class="panel-meta">Sampled ${fmtDate(r.samplingDate)} · Report ${esc(r.reportNo)}</p>${r.phases.map(phaseHTML).join('')}</div>`;
   });
-  h += `</div><p class="pp-foot">Limits: ${esc(readings.standardName || 'STP outlet standards')}. Red cells exceed the limit. Status is the laboratory's, from the grab sample; OLMS = online monitoring system, shown for comparison.</p></div>`;
+  const lab = readings.labStandard;
+  h += CMP
+    ? `</div><p class="pp-foot"><b>Compared with ${esc(CMP.name)}</b>${CMP.instrument ? ` (${esc(CMP.instrument)})` : ''}. Computed here, not the laboratory's finding. Red cells exceed the limit as published (a value equal to a '<' limit fails); NS = not specified; a required parameter that was not measured is insufficient evidence. OLMS shown for comparison only.</p></div>`
+    : `</div><p class="pp-foot">The laboratory's finding (grab sample). Limits shown: ${esc(lab ? lab.name : 'as printed')}. Red cells exceed the limit. OLMS = online monitoring system, shown for comparison.</p></div>`;
   return h;
 }
 function wireTabs(root) {
@@ -221,9 +260,9 @@ function renderSummary() {
   const sites = [...state.sites.values()];
   const counts = { green: 0, red: 0, orange: 0 };
   sites.forEach((s) => counts[siteStatus(s)]++);
-  $('#statusBar').innerHTML = ['green', 'orange', 'red'].map((k) => `<span style="flex:${counts[k]};background:${COLORS[k]}" title="${STATUS[k].label}: ${counts[k]}"></span>`).join('');
+  $('#statusBar').innerHTML = ['green', 'orange', 'red'].map((k) => `<span style="flex:${counts[k]};background:${COLORS[k]}" title="${statusText(k, true)}: ${counts[k]}"></span>`).join('');
   $('#chips').innerHTML = ['green', 'red', 'orange'].map((k) =>
-    `<button type="button" class="chip s-${k}" data-k="${k}" aria-pressed="${state.filter.has(k)}"><b>${counts[k]}</b><small>${STATUS[k].short}</small></button>`).join('');
+    `<button type="button" class="chip s-${k}" data-k="${k}" aria-pressed="${state.filter.has(k)}"><b>${counts[k]}</b><small>${statusText(k)}</small></button>`).join('');
   $('#chips').querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
     const k = c.dataset.k;
     state.filter.has(k) ? state.filter.delete(k) : state.filter.add(k);
@@ -240,7 +279,7 @@ function renderList() {
   ul.innerHTML = sites.map((s) => {
     const st = siteStatus(s);
     return `<li><button type="button" class="item" data-id="${esc(s.id)}"><i class="dot s-${st}"></i>
-      <span class="nm"><b>${esc(s.name)}</b><span>${siteCapacity(s)} MGD · ${STATUS[st].short}</span></span>
+      <span class="nm"><b>${esc(s.name)}</b><span>${siteCapacity(s)} MGD · ${statusText(st)}</span></span>
       ${hasLoc.has(s.id) ? '' : '<span class="no-loc">no map point</span>'}</button></li>`;
   }).join('');
   ul.querySelectorAll('.item').forEach((b) => b.addEventListener('click', () => {
@@ -257,7 +296,8 @@ function renderList() {
 function refreshViews() { renderSummary(); renderMap(); renderList(); }
 
 function applyData(readings, locations) {
-  state.readings = readings; state.locations = locations; STANDARDS = readings.standards;
+  state.readings = readings; state.locations = locations;
+  setProfile(CMP || readings.labStandard);
   state.sites = new Map(readings.sites.map((s) => [s.id, s]));
   $('#srcLine').textContent = readings.meta.issuedOn
     ? `${readings.meta.issuedBy || 'Laboratory'} · report issued ${fmtDate(readings.meta.issuedOn)}`
@@ -282,12 +322,27 @@ async function load(first) {
     applyData({ meta: {}, standards: {}, sites: [] }, DataService.locations(DATA.plants));
     return;
   }
+  fillProfiles();
   const keep = sel.value && DATA.periods.includes(sel.value) ? sel.value : DATA.periods[0];
   sel.innerHTML = DATA.periods.map((p) => `<option value="${esc(p)}">${esc(PERIOD_FMT(p))} (monthly report)</option>`).join('');
   sel.value = keep;
   showPeriod(keep, first);
 }
 $('#periodSel').addEventListener('change', (e) => showPeriod(e.target.value, false));
+function fillProfiles() {
+  const sel = $('#cmpSel');
+  const order = { laboratory_header: 0, regulator_filing: 1, regulator_sheet: 2, judicial_order: 3, notification: 4, consent: 5, general_rule: 6, other: 7 };
+  const stds = [...DATA.standards].sort((a, b) => (order[a.instrument_type] ?? 9) - (order[b.instrument_type] ?? 9) || a.name.localeCompare(b.name));
+  sel.innerHTML = `<option value="">The laboratory's finding</option>` + stds.map((s) =>
+    `<option value="${esc(s.id)}">${esc(s.name)}${s.status === 'under_appeal' ? ' — under appeal' : ''}</option>`).join('');
+  sel.disabled = !stds.length;
+}
+$('#cmpSel').addEventListener('change', (e) => {
+  CMP = DATA.standards.find((s) => s.id === e.target.value) || null;
+  setProfile(CMP || state.readings.labStandard);
+  $('#cmpNote').textContent = CMP ? [CMP.authority, CMP.jurisdiction, CMP.status && CMP.status.replace('_', ' ')].filter(Boolean).join(' · ') : '';
+  refreshViews();
+});
 
 $('#q').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); renderMap(); renderList(); });
 $('#sheetToggle').addEventListener('click', () => {

@@ -1,7 +1,8 @@
 # stp-reports (kind=driver) — treatment plant EFFLUENT REPORTS (inlet / outlet / OLMS per phase, status, remark) from an
-# uploaded JSON (the STP Monitor report contract) into `water.effluent_report`, and the limits into
-# `water.effluent_standard`. Generic: no plant, city or laboratory in code. Later replaced/joined by a fetch driver on
-# the laboratory's daily API (same contract). Confined — only I/O is the broker.
+# uploaded JSON (the STP Monitor report contract) into `water.effluent_report`, each referencing the benchmark profile
+# the laboratory printed (STANDARD_KEY) — limits come from the register (effluent-standards), never from this file.
+# Generic: no plant, city or laboratory in code. Later joined by a fetch driver on the laboratory's daily API (same
+# contract). Confined — only I/O is the broker.
 component_id: ds:airawatdeveloper:driver/stp-reports
 kind: driver
 version: 0.1.0
@@ -9,12 +10,12 @@ provider: ds:airawatdeveloper:developer
 display_name: Treatment Plant Effluent Reports
 entrypoint: run.py
 confinement_min: L1
-reads: [water.treatment_plant]
-writes: [water.effluent_report, water.effluent_standard, water.treatment_plant]
+reads: [water.treatment_plant, water.effluent_standard]
+writes: [water.effluent_report, water.treatment_plant]
 files: [get]
-config: [REPORT_FILE_ID, STANDARD_NAME, STANDARD_AUTHORITY, LEGAL_BASIS, SOURCE]
+config: [REPORT_FILE_ID, STANDARD_KEY, SOURCE]
 scopes:
   - { verb: read,  scope: water.treatment_plant }
   - { verb: write, scope: water.effluent_report }
-  - { verb: write, scope: water.effluent_standard }
+  - { verb: read,  scope: water.effluent_standard }
   - { verb: write, scope: water.treatment_plant }
