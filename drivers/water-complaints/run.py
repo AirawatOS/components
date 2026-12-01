@@ -24,7 +24,7 @@ from aos import driver, ingest, ctx
 # The address is used TRANSIENTLY for its PIN only; the free-text address is NEVER written (privacy). We persist just
 # the derived `centroid` + `h3` + the non-personal `pincode` + the method/confidence (lineage).
 _GAZ = {"localities": {}, "pincodes": {}, "wards": {}}
-_PIN = re.compile(r'\b(1\d{5})\b')
+_PIN = re.compile(r'(?<!\d)([1-9]\d{2})\s?(\d{3})(?!\d)')   # any Indian PIN (first digit 1-9; '110 096' too) — not one region
 _CONF = {"colony": 0.8, "pin": 0.5, "ward": 0.3}
 _GEO_STATS = {"colony": 0, "pin": 0, "ward": 0, "unplaced": 0}      # coverage tally (printed at end — no silent caps)
 
@@ -65,6 +65,18 @@ def _load_gazetteer():
     return True
 
 
+def _pin_of(address):
+    """The address's PIN code, for any region of India. An address can carry other 6-digit numbers (a house or
+    plot number, a phone fragment), so prefer a PIN the gazetteer knows; else the LAST match (PINs end an address)."""
+    found = ["".join(m) for m in _PIN.findall(address or "")]
+    if not found:
+        return None
+    for p in found:
+        if p in _GAZ["pincodes"]:
+            return p
+    return found[-1]
+
+
 def _colony_candidates(colony, ward):
     """Grievance colony strings are noisy ('Khanpur Water Emergency- [KHANPUR]', 'New Kondli C1 to C2(Gharoli)').
     Yield normalized name candidates, cleanest first: bracket/paren contents, then the de-noised base, then raw."""
@@ -84,10 +96,7 @@ def _colony_candidates(colony, ward):
 
 def _geocode(colony, address, ward):
     """Return (centroid[lon,lat], method, confidence, pincode) using the finest available tier, or (None,…)."""
-    pin = None
-    m = _PIN.search(address or "")
-    if m:
-        pin = m.group(1)
+    pin = _pin_of(address)
     for k in _colony_candidates(colony, ward):                          # tier 1: colony/locality
         if k in _GAZ["localities"]:
             return _GAZ["localities"][k], "colony", _CONF["colony"], pin
