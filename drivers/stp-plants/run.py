@@ -46,6 +46,24 @@ def plant_rows(fc, tenant, name_field="plant_name", type_field="plant_type", sit
     return rows
 
 
+def viz_layer(tenant):
+    """The Visualize map layer for STP compliance (a viz.layer@0.3.0 POINT layer): one marker per STP at its location,
+    coloured by the WORST status among its LATEST effluent reports (joined), with the report on hover. Data, not code
+    in Visualize: any organisation that installs this gets the layer."""
+    return {"schema": "viz.layer", "id": "ds:%s:viz/layer/stp-compliance" % tenant, "layer_id": "stp-compliance",
+            "label": "STP effluent compliance", "short_label": "STP compliance", "render": "map", "enabled": True,
+            "geometry": "point", "source_schema": "water.treatment_plant", "filters": {"plant_type": "STP"},
+            "position_field": "location", "title_field": "name", "value_field": "status", "color_scale": "categorical",
+            "categories": [{"value": "meeting", "label": "Meeting standards", "color": "#18915a"},
+                           {"value": "not_meeting", "label": "Not meeting standards", "color": "#d3352b"},
+                           {"value": "other", "label": "Other (not sampled)", "color": "#e8820c"}],
+            "join": {"schema": "water.effluent_report", "ref_field": "plant", "value_field": "status", "latest_by": "period",
+                     "severity": ["not_meeting", "other", "meeting"], "fields": ["report_no", "sampling_date", "issued_by"]},
+            "group": "Water", "subgroup": "Wastewater", "category": "built", "order": 44,
+            "description": "Sewage treatment plants, coloured by the laboratory's finding in the latest effluent report.",
+            "interpretation": "Red = the latest report found the outlet not meeting the standards; orange = not sampled."}
+
+
 @driver.main
 def run():
     T = ctx.tenant
@@ -62,6 +80,9 @@ def run():
     if not rows:
         print("FAIL: no plants found in the file (check NAME_FIELD / TYPE_FIELD)."); return 1
     wrote = ctx.write_many(rows) or 0
+    if (os.environ.get("VIZ_LAYER") or "1").strip() not in ("0", "false", "no"):
+        ctx.write(viz_layer(T))                                   # the Visualize layer (idempotent: fixed id)
+        print("[stp-plants] Visualize layer stp-compliance written")
     by = {}
     for r in rows:
         by[r["plant_type"]] = by.get(r["plant_type"], 0) + 1

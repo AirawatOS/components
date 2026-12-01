@@ -71,6 +71,9 @@ check("bases kept distinct: DPCC sheet NH4-N and PO4-P; lab header 'ammoniacal n
       and lim("dpcc-lab-report-header", "nh3")[0]["basis"] == "ammoniacal nitrogen")
 check("not specified is absent, not zero: MoEFCC 2017 has no COD; lab header has no total nitrogen",
       not lim("moefcc-2017-stp-metro", "cod") and not lim("dpcc-lab-report-header", "tn"))
+vl=[o for o in store.values() if o.get("schema")=="viz.layer"]
+check("the Visualize point layer is written (stp-compliance, joined to the latest reports)",
+      len(vl)==1 and vl[0]["geometry"]=="point" and vl[0]["join"]["schema"]=="water.effluent_report" and vl[0]["filters"]=={"plant_type":"STP"})
 check("every report references the lab-header profile, which exists",
       all(r.get("standard") == "ds:new-delhi:water/effluent_standard/dpcc-lab-report-header" for r in reps) and "dpcc-lab-report-header" in S)
 before = len(store)
@@ -83,10 +86,12 @@ for d in ("effluent-standards", "stp-plants", "stp-reports"):
 check("re-running writes no new records (idempotent ids)", len(store) == before, "%d -> %d" % (before, len(store)))
 try:
     import jsonschema
-    defs = {f[:-5]: json.load(open(os.path.join(HERE, "schemas", f))) for f in os.listdir(os.path.join(HERE, "schemas"))}
+    defs = {f[:-5]: json.load(open(os.path.join(HERE, "schemas", f))) for f in os.listdir(os.path.join(HERE, "schemas")) if not f.startswith("viz.layer")}
+    defs["viz.layer"] = json.load(open(os.path.join(HERE, "schemas", "viz.layer-0.3.0.json")))
     bad = []
     for o in store.values():
-        try: jsonschema.validate(o, defs[o["schema"]])
+        oo = {k: v for k, v in o.items() if not (k == "tenant" and "tenant" not in defs[o["schema"]].get("properties", {}))}
+        try: jsonschema.validate(oo, defs[o["schema"]])   # `tenant` is the platform envelope the SDK stamps; the kernel accepts it (live viz.layer records carry it)
         except jsonschema.ValidationError as e: bad.append("%s: %s" % (o["id"], e.message[:90]))
     check("every record validates against its record type definition", not bad, "; ".join(bad[:3]))
 except ImportError:
