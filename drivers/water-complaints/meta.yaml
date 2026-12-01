@@ -6,7 +6,9 @@
 # separate name-join step). Confined — only I/O is the broker (CSV blob via ctx.file.get, writes via ctx.write).
 component_id: ds:airawatdeveloper:driver/water-complaints
 kind: driver
-version: 0.1.0
+version: 0.1.1
+# 0.1.1: the PIN code is found for any region of India (was 1xxxxx only — north India); a PIN the gazetteer knows is
+#        preferred when the address has several 6-digit numbers.
 provider: ds:airawat:developer
 display_name: Water Complaints Ingest
 entrypoint: run.py
