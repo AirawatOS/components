@@ -162,3 +162,7 @@ table.params{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nu
 .period select + .src + label{margin-top:10px}
 .params .ns{color:var(--ink-2);font-size:11px;letter-spacing:.04em}
 .params td.lim small{display:block;color:var(--ink-2);font-size:10.5px;line-height:1.25}
+/* AirawatOS run shell: its floating "Desktop" (top-left) and user chip (top-right) sit over the app —
+   keep the title and the map's top-right controls clear of them */
+.side .brand{margin-top:38px}
+.leaflet-top.leaflet-right{top:44px}
