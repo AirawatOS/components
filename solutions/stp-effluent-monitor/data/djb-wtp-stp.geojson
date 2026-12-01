@@ -1,0 +1,438 @@
+{
+ "type": "FeatureCollection",
+ "name": "DJB WTP and STP locations",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.246467,
+     28.709748
+    ]
+   },
+   "properties": {
+    "plant_name": "Sonia Vihar - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.709748,
+    "longitude": 77.246467
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.277173,
+     28.705934
+    ]
+   },
+   "properties": {
+    "plant_name": "Bhagirathi - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.70593358,
+    "longitude": 77.27717265
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.226521,
+     28.689346
+    ]
+   },
+   "properties": {
+    "plant_name": "Chandrawal I & II - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.689346,
+    "longitude": 77.226521
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.232284,
+     28.717325
+    ]
+   },
+   "properties": {
+    "plant_name": "Wazirabad I, II & III - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.717325,
+    "longitude": 77.232284
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.137202,
+     28.724969
+    ]
+   },
+   "properties": {
+    "plant_name": "Haiderpur I & II - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.724969,
+    "longitude": 77.137202
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.049299,
+     28.671142
+    ]
+   },
+   "properties": {
+    "plant_name": "Nangloi - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.671142,
+    "longitude": 77.049299
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.27431,
+     28.564842
+    ]
+   },
+   "properties": {
+    "plant_name": "Okhla - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.5648424,
+    "longitude": 77.27431043
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.005472,
+     28.608944
+    ]
+   },
+   "properties": {
+    "plant_name": "Dwarka - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.608944,
+    "longitude": 77.005472
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.057532,
+     28.81697
+    ]
+   },
+   "properties": {
+    "plant_name": "Bawana - WTP",
+    "plant_type": "WTP",
+    "latitude": 28.816969790144,
+    "longitude": 77.057531620623
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.321837,
+     28.60663
+    ]
+   },
+   "properties": {
+    "plant_name": "Kondli - STP",
+    "plant_type": "STP",
+    "latitude": 28.60663,
+    "longitude": 77.321837
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.28902,
+     28.69896
+    ]
+   },
+   "properties": {
+    "plant_name": "Yamuna Vihar - STP",
+    "plant_type": "STP",
+    "latitude": 28.69896,
+    "longitude": 77.28902
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.007892,
+     28.605577
+    ]
+   },
+   "properties": {
+    "plant_name": "Najafgarh - STP",
+    "plant_type": "STP",
+    "latitude": 28.605577045382,
+    "longitude": 77.007891695357
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.25253,
+     28.63661
+    ]
+   },
+   "properties": {
+    "plant_name": "Delhi Gate Nalla - STP",
+    "plant_type": "STP",
+    "latitude": 28.63661,
+    "longitude": 77.25253
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.24962,
+     28.62121
+    ]
+   },
+   "properties": {
+    "plant_name": "Dr. Sen Nursing Home - STP",
+    "plant_type": "STP",
+    "latitude": 28.62121,
+    "longitude": 77.24962
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.29997,
+     28.58946
+    ]
+   },
+   "properties": {
+    "plant_name": "Chilla - STP",
+    "plant_type": "STP",
+    "latitude": 28.58946,
+    "longitude": 77.29997
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.08579,
+     28.6527
+    ]
+   },
+   "properties": {
+    "plant_name": "Keshopur - STP",
+    "plant_type": "STP",
+    "latitude": 28.6527,
+    "longitude": 77.08579
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.287545,
+     28.545453
+    ]
+   },
+   "properties": {
+    "plant_name": "Okhla - STP",
+    "plant_type": "STP",
+    "latitude": 28.545453,
+    "longitude": 77.287545
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.104993,
+     28.724867
+    ]
+   },
+   "properties": {
+    "plant_name": "Rithala - STP",
+    "plant_type": "STP",
+    "latitude": 28.724866803296,
+    "longitude": 77.104992926496
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.167087,
+     28.524936
+    ]
+   },
+   "properties": {
+    "plant_name": "Vasant Kunj - STP",
+    "plant_type": "STP",
+    "latitude": 28.524935700352,
+    "longitude": 77.167086924431
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.024024,
+     28.58814
+    ]
+   },
+   "properties": {
+    "plant_name": "Pappankalan - STP",
+    "plant_type": "STP",
+    "latitude": 28.588140298707,
+    "longitude": 77.024024329348
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.131169,
+     28.836202
+    ]
+   },
+   "properties": {
+    "plant_name": "Narela - STP",
+    "plant_type": "STP",
+    "latitude": 28.836202135631,
+    "longitude": 77.13116859731
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.191768,
+     28.515956
+    ]
+   },
+   "properties": {
+    "plant_name": "Mehrauli - STP",
+    "plant_type": "STP",
+    "latitude": 28.515955705506,
+    "longitude": 77.191767582213
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.052501,
+     28.657788
+    ]
+   },
+   "properties": {
+    "plant_name": "Nilothi - STP",
+    "plant_type": "STP",
+    "latitude": 28.65778793386,
+    "longitude": 77.052500580762
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.07388,
+     28.52206
+    ]
+   },
+   "properties": {
+    "plant_name": "Kapashera - STP",
+    "plant_type": "STP",
+    "latitude": 28.522060254257,
+    "longitude": 77.073879752831
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.147594,
+     28.501844
+    ]
+   },
+   "properties": {
+    "plant_name": "Ghitorni - STP",
+    "plant_type": "STP",
+    "latitude": 28.50184364304,
+    "longitude": 77.147593588376
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.186743,
+     28.727431
+    ]
+   },
+   "properties": {
+    "plant_name": "Coronation Pillar - STP",
+    "plant_type": "STP",
+    "latitude": 28.727430759665,
+    "longitude": 77.186743240287
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.099132,
+     28.736796
+    ]
+   },
+   "properties": {
+    "plant_name": "Rohini - STP",
+    "plant_type": "STP",
+    "latitude": 28.736795955992,
+    "longitude": 77.099132376022
+   }
+  }
+ ]
+}

@@ -1,0 +1,1545 @@
+{
+ "register": {
+  "name": "STP water quality monitoring benchmarks (DPCC, NGT, CPCB, MoEFCC)",
+  "edition": "2026-11-03"
+ },
+ "rules": [
+  "Choose the applicable source and plant condition before comparing; never use the most permissive value, average limits or substitute a design guarantee.",
+  "A result equal to a strict '<' limit does not meet it; 'max' means printed without a comparator (a maximum).",
+  "Not specified is not zero; a missing, stale or invalid reading is insufficient evidence, not compliance.",
+  "Keep chemical bases distinct: NH4-N / ammoniacal nitrogen / free ammonia / TKN / total nitrogen; PO4-P / dissolved phosphate as P / total phosphorus."
+ ],
+ "profiles": [
+  {
+   "key": "schedule-vi-inland-surface-water",
+   "name": "General effluent standards — Inland surface water",
+   "authority": "MoEFCC / CPCB",
+   "instrument": "Environment (Protection) Rules, 1986, Schedule VI Part A (inserted by G.S.R. 422(E), 19 May 1993; BOD incubation amended 2 April 1996)",
+   "instrument_type": "general_rule",
+   "issued_on": "1993-05-19",
+   "jurisdiction": "India",
+   "applies_to": "General effluent discharge",
+   "disposal_route": "Inland surface water",
+   "status": "in_force",
+   "citation": {
+    "source_ref": "S1",
+    "title": "CPCB Schedule VI general effluent standards",
+    "locator": "Environment (Protection) Rules, 1986, Schedule VI Part A; active table PDF pp. 1–4 (printed 545–548)"
+   },
+   "notes": [
+    "Numbers are maxima unless a range, qualitative requirement or test criterion is stated; a parameter not listed is not specified (not zero).",
+    "General limits do not replace STP-specific or stricter applicable requirements.",
+    "Does not specify TDS, total or faecal coliform, DO, conductivity, total nitrogen, total phosphorus or pesticides."
+   ],
+   "limits": [
+    {
+     "parameter": "colour_odour",
+     "label": "Colour and odour",
+     "unit": "qualitative",
+     "comparator": "text",
+     "level": "limit",
+     "text": "Remove as far as practicable"
+    },
+    {
+     "parameter": "tss",
+     "label": "Suspended solids",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 100
+    },
+    {
+     "parameter": "particle_size",
+     "label": "Particle size of suspended solids",
+     "unit": "μm / mm",
+     "comparator": "text",
+     "level": "limit",
+     "text": "Pass 850 μm IS sieve"
+    },
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 5.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "temperature_rise",
+     "label": "Temperature above receiving water",
+     "unit": "°C",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5
+    },
+    {
+     "parameter": "og",
+     "label": "Oil and grease",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "residual_chlorine",
+     "label": "Total residual chlorine",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1.0
+    },
+    {
+     "parameter": "nh3",
+     "label": "Ammoniacal nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 50,
+     "basis": "as N"
+    },
+    {
+     "parameter": "tkn",
+     "label": "Total Kjeldahl nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 100,
+     "basis": "as NH3 (CPCB 2000 compendium prints 'as N')"
+    },
+    {
+     "parameter": "free_ammonia",
+     "label": "Free ammonia",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as NH3"
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 30,
+     "basis": "3 days at 27°C"
+    },
+    {
+     "parameter": "cod",
+     "label": "COD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 250
+    },
+    {
+     "parameter": "as",
+     "label": "Arsenic",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as As"
+    },
+    {
+     "parameter": "hg",
+     "label": "Mercury",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.01,
+     "basis": "as Hg"
+    },
+    {
+     "parameter": "pb",
+     "label": "Lead",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.1,
+     "basis": "as Pb"
+    },
+    {
+     "parameter": "cd",
+     "label": "Cadmium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as Cd"
+    },
+    {
+     "parameter": "cr6",
+     "label": "Hexavalent chromium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.1,
+     "basis": "as Cr6+"
+    },
+    {
+     "parameter": "cr_total",
+     "label": "Total chromium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as Cr"
+    },
+    {
+     "parameter": "cu",
+     "label": "Copper",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3.0,
+     "basis": "as Cu"
+    },
+    {
+     "parameter": "zn",
+     "label": "Zinc",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as Zn"
+    },
+    {
+     "parameter": "se",
+     "label": "Selenium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.05,
+     "basis": "as Se"
+    },
+    {
+     "parameter": "ni",
+     "label": "Nickel",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3.0,
+     "basis": "as Ni"
+    },
+    {
+     "parameter": "cn",
+     "label": "Cyanide",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as CN"
+    },
+    {
+     "parameter": "f",
+     "label": "Fluoride",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as F"
+    },
+    {
+     "parameter": "po4",
+     "label": "Dissolved phosphates",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as P"
+    },
+    {
+     "parameter": "sulphide",
+     "label": "Sulphide",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as S"
+    },
+    {
+     "parameter": "phenolic",
+     "label": "Phenolic compounds",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1.0,
+     "basis": "as C6H5OH"
+    },
+    {
+     "parameter": "alpha",
+     "label": "Radioactive materials: alpha emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-07
+    },
+    {
+     "parameter": "beta",
+     "label": "Radioactive materials: beta emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-06
+    },
+    {
+     "parameter": "bioassay",
+     "label": "Bioassay test",
+     "unit": "survival",
+     "comparator": "text",
+     "level": "limit",
+     "text": "90% fish survival after 96 h in 100% effluent"
+    },
+    {
+     "parameter": "mn",
+     "label": "Manganese",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2,
+     "basis": "as Mn"
+    },
+    {
+     "parameter": "fe",
+     "label": "Iron",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3,
+     "basis": "as Fe"
+    },
+    {
+     "parameter": "v",
+     "label": "Vanadium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as V"
+    },
+    {
+     "parameter": "nitrate_n",
+     "label": "Nitrate nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    }
+   ]
+  },
+  {
+   "key": "schedule-vi-public-sewer",
+   "name": "General effluent standards — Public sewer",
+   "authority": "MoEFCC / CPCB",
+   "instrument": "Environment (Protection) Rules, 1986, Schedule VI Part A (inserted by G.S.R. 422(E), 19 May 1993; BOD incubation amended 2 April 1996)",
+   "instrument_type": "general_rule",
+   "issued_on": "1993-05-19",
+   "jurisdiction": "India",
+   "applies_to": "General effluent discharge",
+   "disposal_route": "Public sewer",
+   "status": "in_force",
+   "citation": {
+    "source_ref": "S1",
+    "title": "CPCB Schedule VI general effluent standards",
+    "locator": "Environment (Protection) Rules, 1986, Schedule VI Part A; active table PDF pp. 1–4 (printed 545–548)"
+   },
+   "notes": [
+    "Numbers are maxima unless a range, qualitative requirement or test criterion is stated; a parameter not listed is not specified (not zero).",
+    "Public-sewer limits apply only where the sewer leads to secondary treatment including biological treatment; otherwise inland-water limits apply.",
+    "Does not specify TDS, total or faecal coliform, DO, conductivity, total nitrogen, total phosphorus or pesticides."
+   ],
+   "limits": [
+    {
+     "parameter": "tss",
+     "label": "Suspended solids",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 600
+    },
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 5.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "og",
+     "label": "Oil and grease",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 20
+    },
+    {
+     "parameter": "nh3",
+     "label": "Ammoniacal nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 50,
+     "basis": "as N"
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 350,
+     "basis": "3 days at 27°C"
+    },
+    {
+     "parameter": "as",
+     "label": "Arsenic",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as As"
+    },
+    {
+     "parameter": "hg",
+     "label": "Mercury",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.01,
+     "basis": "as Hg"
+    },
+    {
+     "parameter": "pb",
+     "label": "Lead",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1.0,
+     "basis": "as Pb"
+    },
+    {
+     "parameter": "cd",
+     "label": "Cadmium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1.0,
+     "basis": "as Cd"
+    },
+    {
+     "parameter": "cr6",
+     "label": "Hexavalent chromium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as Cr6+"
+    },
+    {
+     "parameter": "cr_total",
+     "label": "Total chromium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as Cr"
+    },
+    {
+     "parameter": "cu",
+     "label": "Copper",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3.0,
+     "basis": "as Cu"
+    },
+    {
+     "parameter": "zn",
+     "label": "Zinc",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 15,
+     "basis": "as Zn"
+    },
+    {
+     "parameter": "se",
+     "label": "Selenium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.05,
+     "basis": "as Se"
+    },
+    {
+     "parameter": "ni",
+     "label": "Nickel",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3.0,
+     "basis": "as Ni"
+    },
+    {
+     "parameter": "cn",
+     "label": "Cyanide",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as CN"
+    },
+    {
+     "parameter": "f",
+     "label": "Fluoride",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 15,
+     "basis": "as F"
+    },
+    {
+     "parameter": "phenolic",
+     "label": "Phenolic compounds",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as C6H5OH"
+    },
+    {
+     "parameter": "alpha",
+     "label": "Radioactive materials: alpha emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-07
+    },
+    {
+     "parameter": "beta",
+     "label": "Radioactive materials: beta emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-06
+    },
+    {
+     "parameter": "bioassay",
+     "label": "Bioassay test",
+     "unit": "survival",
+     "comparator": "text",
+     "level": "limit",
+     "text": "90% fish survival after 96 h in 100% effluent"
+    },
+    {
+     "parameter": "mn",
+     "label": "Manganese",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2,
+     "basis": "as Mn"
+    },
+    {
+     "parameter": "fe",
+     "label": "Iron",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3,
+     "basis": "as Fe"
+    },
+    {
+     "parameter": "v",
+     "label": "Vanadium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as V"
+    }
+   ]
+  },
+  {
+   "key": "schedule-vi-land-irrigation",
+   "name": "General effluent standards — Land for irrigation",
+   "authority": "MoEFCC / CPCB",
+   "instrument": "Environment (Protection) Rules, 1986, Schedule VI Part A (inserted by G.S.R. 422(E), 19 May 1993; BOD incubation amended 2 April 1996)",
+   "instrument_type": "general_rule",
+   "issued_on": "1993-05-19",
+   "jurisdiction": "India",
+   "applies_to": "General effluent discharge",
+   "disposal_route": "Land for irrigation",
+   "status": "in_force",
+   "citation": {
+    "source_ref": "S1",
+    "title": "CPCB Schedule VI general effluent standards",
+    "locator": "Environment (Protection) Rules, 1986, Schedule VI Part A; active table PDF pp. 1–4 (printed 545–548)"
+   },
+   "notes": [
+    "Numbers are maxima unless a range, qualitative requirement or test criterion is stated; a parameter not listed is not specified (not zero).",
+    "General limits do not replace STP-specific or stricter applicable requirements.",
+    "Does not specify TDS, total or faecal coliform, DO, conductivity, total nitrogen, total phosphorus or pesticides."
+   ],
+   "limits": [
+    {
+     "parameter": "colour_odour",
+     "label": "Colour and odour",
+     "unit": "qualitative",
+     "comparator": "text",
+     "level": "limit",
+     "text": "Remove as far as practicable"
+    },
+    {
+     "parameter": "tss",
+     "label": "Suspended solids",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 200
+    },
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 5.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "og",
+     "label": "Oil and grease",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 100,
+     "basis": "3 days at 27°C"
+    },
+    {
+     "parameter": "as",
+     "label": "Arsenic",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as As"
+    },
+    {
+     "parameter": "cn",
+     "label": "Cyanide",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as CN"
+    },
+    {
+     "parameter": "alpha",
+     "label": "Radioactive materials: alpha emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-08
+    },
+    {
+     "parameter": "beta",
+     "label": "Radioactive materials: beta emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-07
+    },
+    {
+     "parameter": "bioassay",
+     "label": "Bioassay test",
+     "unit": "survival",
+     "comparator": "text",
+     "level": "limit",
+     "text": "90% fish survival after 96 h in 100% effluent"
+    }
+   ]
+  },
+  {
+   "key": "schedule-vi-marine-coastal",
+   "name": "General effluent standards — Marine coastal areas",
+   "authority": "MoEFCC / CPCB",
+   "instrument": "Environment (Protection) Rules, 1986, Schedule VI Part A (inserted by G.S.R. 422(E), 19 May 1993; BOD incubation amended 2 April 1996)",
+   "instrument_type": "general_rule",
+   "issued_on": "1993-05-19",
+   "jurisdiction": "India",
+   "applies_to": "General effluent discharge",
+   "disposal_route": "Marine coastal areas",
+   "status": "in_force",
+   "citation": {
+    "source_ref": "S1",
+    "title": "CPCB Schedule VI general effluent standards",
+    "locator": "Environment (Protection) Rules, 1986, Schedule VI Part A; active table PDF pp. 1–4 (printed 545–548)"
+   },
+   "notes": [
+    "Numbers are maxima unless a range, qualitative requirement or test criterion is stated; a parameter not listed is not specified (not zero).",
+    "General limits do not replace STP-specific or stricter applicable requirements.",
+    "Does not specify TDS, total or faecal coliform, DO, conductivity, total nitrogen, total phosphorus or pesticides."
+   ],
+   "limits": [
+    {
+     "parameter": "colour_odour",
+     "label": "Colour and odour",
+     "unit": "qualitative",
+     "comparator": "text",
+     "level": "limit",
+     "text": "Remove as far as practicable"
+    },
+    {
+     "parameter": "tss",
+     "label": "Suspended solids",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 100,
+     "note": "100 for process wastewater; cooling-water effluent: 10% above influent suspended matter"
+    },
+    {
+     "parameter": "particle_size",
+     "label": "Particle size of suspended solids",
+     "unit": "μm / mm",
+     "comparator": "text",
+     "level": "limit",
+     "text": "Floatable solids ≤3 mm; settleable solids ≤850 μm"
+    },
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 5.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "temperature_rise",
+     "label": "Temperature above receiving water",
+     "unit": "°C",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5
+    },
+    {
+     "parameter": "og",
+     "label": "Oil and grease",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 20
+    },
+    {
+     "parameter": "residual_chlorine",
+     "label": "Total residual chlorine",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1.0
+    },
+    {
+     "parameter": "nh3",
+     "label": "Ammoniacal nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 50,
+     "basis": "as N"
+    },
+    {
+     "parameter": "tkn",
+     "label": "Total Kjeldahl nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 100,
+     "basis": "as NH3 (CPCB 2000 compendium prints 'as N')"
+    },
+    {
+     "parameter": "free_ammonia",
+     "label": "Free ammonia",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as NH3"
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 100,
+     "basis": "3 days at 27°C"
+    },
+    {
+     "parameter": "cod",
+     "label": "COD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 250
+    },
+    {
+     "parameter": "as",
+     "label": "Arsenic",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as As"
+    },
+    {
+     "parameter": "hg",
+     "label": "Mercury",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.01,
+     "basis": "as Hg"
+    },
+    {
+     "parameter": "pb",
+     "label": "Lead",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as Pb"
+    },
+    {
+     "parameter": "cd",
+     "label": "Cadmium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as Cd"
+    },
+    {
+     "parameter": "cr6",
+     "label": "Hexavalent chromium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1.0,
+     "basis": "as Cr6+"
+    },
+    {
+     "parameter": "cr_total",
+     "label": "Total chromium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2.0,
+     "basis": "as Cr"
+    },
+    {
+     "parameter": "cu",
+     "label": "Copper",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3.0,
+     "basis": "as Cu"
+    },
+    {
+     "parameter": "zn",
+     "label": "Zinc",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 15,
+     "basis": "as Zn"
+    },
+    {
+     "parameter": "se",
+     "label": "Selenium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.05,
+     "basis": "as Se"
+    },
+    {
+     "parameter": "ni",
+     "label": "Nickel",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as Ni"
+    },
+    {
+     "parameter": "cn",
+     "label": "Cyanide",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as CN"
+    },
+    {
+     "parameter": "f",
+     "label": "Fluoride",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 15,
+     "basis": "as F"
+    },
+    {
+     "parameter": "sulphide",
+     "label": "Sulphide",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as S"
+    },
+    {
+     "parameter": "phenolic",
+     "label": "Phenolic compounds",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5.0,
+     "basis": "as C6H5OH"
+    },
+    {
+     "parameter": "alpha",
+     "label": "Radioactive materials: alpha emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-07
+    },
+    {
+     "parameter": "beta",
+     "label": "Radioactive materials: beta emitters",
+     "unit": "μCi/mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1e-06
+    },
+    {
+     "parameter": "bioassay",
+     "label": "Bioassay test",
+     "unit": "survival",
+     "comparator": "text",
+     "level": "limit",
+     "text": "90% fish survival after 96 h in 100% effluent"
+    },
+    {
+     "parameter": "mn",
+     "label": "Manganese",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2,
+     "basis": "as Mn"
+    },
+    {
+     "parameter": "fe",
+     "label": "Iron",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 3,
+     "basis": "as Fe"
+    },
+    {
+     "parameter": "v",
+     "label": "Vanadium",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 0.2,
+     "basis": "as V"
+    },
+    {
+     "parameter": "nitrate_n",
+     "label": "Nitrate nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 20
+    }
+   ]
+  },
+  {
+   "key": "moefcc-2017-stp-metro",
+   "name": "STP standards, MoEFCC 2017 — metros and state capitals",
+   "authority": "MoEFCC",
+   "instrument": "G.S.R. 1265(E), Environment (Protection) Rules 1986, Schedule I entry 105",
+   "instrument_type": "notification",
+   "issued_on": "2017-10-13",
+   "jurisdiction": "India",
+   "applies_to": "Sewage treatment plants",
+   "area_category": "Eight named metros (incl. Delhi) and specified state capitals",
+   "status": "under_appeal",
+   "citation": {
+    "source_ref": "S3",
+    "title": "MoEFCC Gazette notification for sewage treatment plants",
+    "locator": "G.S.R. 1265(E), 13 October 2017; English pp. 3–4, Schedule I entry 105 and notes (i)–(vii)"
+   },
+   "notes": [
+    "Applies to water-body discharge and land disposal or application.",
+    "FC standards do not apply to treated effluent used for industrial purposes.",
+    "As issued: STPs commissioned on or after 1 June 2019; existing STPs within five years of publication.",
+    "CPCB, SPCBs and PCCs may issue stricter norms for local conditions.",
+    "Subsequent appeal history (S9, S10): confirm current orders and the plant's consent before applying."
+   ],
+   "limits": [
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 6.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 20
+    },
+    {
+     "parameter": "tss",
+     "label": "TSS",
+     "unit": "mg/L",
+     "comparator": "lt",
+     "level": "limit",
+     "max": 50
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "lt",
+     "level": "limit",
+     "max": 1000
+    }
+   ]
+  },
+  {
+   "key": "moefcc-2017-stp-other",
+   "name": "STP standards, MoEFCC 2017 — other areas",
+   "authority": "MoEFCC",
+   "instrument": "G.S.R. 1265(E), Environment (Protection) Rules 1986, Schedule I entry 105",
+   "instrument_type": "notification",
+   "issued_on": "2017-10-13",
+   "jurisdiction": "India",
+   "applies_to": "Sewage treatment plants",
+   "area_category": "Other areas",
+   "status": "under_appeal",
+   "citation": {
+    "source_ref": "S3",
+    "title": "MoEFCC Gazette notification for sewage treatment plants",
+    "locator": "G.S.R. 1265(E), 13 October 2017; English pp. 3–4, Schedule I entry 105 and notes (i)–(vii)"
+   },
+   "notes": [
+    "Applies to water-body discharge and land disposal or application.",
+    "FC standards do not apply to treated effluent used for industrial purposes.",
+    "As issued: STPs commissioned on or after 1 June 2019; existing STPs within five years of publication.",
+    "CPCB, SPCBs and PCCs may issue stricter norms for local conditions.",
+    "Subsequent appeal history (S9, S10): confirm current orders and the plant's consent before applying."
+   ],
+   "limits": [
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 6.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 30
+    },
+    {
+     "parameter": "tss",
+     "label": "TSS",
+     "unit": "mg/L",
+     "comparator": "lt",
+     "level": "limit",
+     "max": 100
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "lt",
+     "level": "limit",
+     "max": 1000
+    }
+   ]
+  },
+  {
+   "key": "ngt-2019-oa-1069-2018",
+   "name": "NGT order of 30 April 2019 (OA 1069/2018)",
+   "authority": "National Green Tribunal",
+   "instrument": "Order of 30 April 2019 in OA 1069/2018, Nitin Shankar Deshpande v Union of India, para 14",
+   "instrument_type": "judicial_order",
+   "issued_on": "2019-04-30",
+   "jurisdiction": "India",
+   "applies_to": "New, existing and under-construction STPs",
+   "status": "under_appeal",
+   "citation": {
+    "source_ref": "S4",
+    "title": "NGT order of 30 April 2019 in OA 1069 of 2018",
+    "locator": "host PDF pp. 267–280; table pp. 277–278; para 14 p. 280"
+   },
+   "notes": [
+    "Extends the stringent metropolitan column to the rest of the country.",
+    "No separate ammonia limit of 5 mg/L in the final table.",
+    "Subsequent appeal history (S9, S10); the direction to issue a notification is not proof that one was issued."
+   ],
+   "limits": [
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 5.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "tss",
+     "label": "TSS",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 20
+    },
+    {
+     "parameter": "cod",
+     "label": "COD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 50
+    },
+    {
+     "parameter": "tn",
+     "label": "Total nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "tp",
+     "label": "Total phosphorus",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1,
+     "condition": "Discharge into ponds or lakes"
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "max",
+     "level": "desirable",
+     "max": 100
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "max",
+     "level": "permissible",
+     "max": 230
+    }
+   ]
+  },
+  {
+   "key": "dpcc-standards-sheet",
+   "name": "DPCC standards for treated effluent of STPs (hosted sheet)",
+   "authority": "Delhi Pollution Control Committee",
+   "instrument": "DPCC one-page standards sheet (undated; URL folder date is not an issue date)",
+   "instrument_type": "regulator_sheet",
+   "jurisdiction": "NCT of Delhi",
+   "applies_to": "Sewage treatment plants in Delhi",
+   "status": "reference",
+   "citation": {
+    "source_ref": "S5",
+    "title": "DPCC standards for treated effluent of sewage treatment plants",
+    "locator": "one page, eight parameters"
+   },
+   "notes": [
+    "Numeric figures without a printed comparator are kept as published.",
+    "The plant's operative consent is the implementation record."
+   ],
+   "limits": [
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 6.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "tss",
+     "label": "TSS",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "cod",
+     "label": "COD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 50
+    },
+    {
+     "parameter": "nh3",
+     "label": "Ammoniacal nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5,
+     "basis": "NH4-N"
+    },
+    {
+     "parameter": "tn",
+     "label": "Total nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "po4",
+     "label": "Phosphate",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2,
+     "basis": "PO4-P"
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "lt",
+     "level": "limit",
+     "max": 230
+    }
+   ]
+  },
+  {
+   "key": "dpcc-filing-2024-04-24",
+   "name": "DPCC filing of 24 April 2024 (EA 5/2024 in OA 6/2012)",
+   "authority": "Delhi Pollution Control Committee",
+   "instrument": "DPCC reply in EA 5 of 2024 in OA 6 of 2012 (Nizamuddin West Association v Union of India), paras 6–8",
+   "instrument_type": "regulator_filing",
+   "issued_on": "2024-04-24",
+   "jurisdiction": "NCT of Delhi",
+   "applies_to": "Sewage treatment plants in Delhi",
+   "status": "reference",
+   "citation": {
+    "source_ref": "S6",
+    "title": "DPCC reply in EA 5 of 2024 in OA 6 of 2012",
+    "locator": "PDF pp. 4–5, paras 6–8"
+   },
+   "notes": [
+    "Describes CPCB directions of 21 April 2015, clarification of 27 April 2016, consent changes June 2016, deadline 26 April 2018."
+   ],
+   "limits": [
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 6.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "tss",
+     "label": "TSS",
+     "unit": "mg/L",
+     "comparator": "le",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "le",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "cod",
+     "label": "COD",
+     "unit": "mg/L",
+     "comparator": "le",
+     "level": "limit",
+     "max": 50
+    },
+    {
+     "parameter": "nh3",
+     "label": "Ammoniacal nitrogen",
+     "unit": "mg/L",
+     "comparator": "le",
+     "level": "limit",
+     "max": 5,
+     "basis": "ammoniacal nitrogen"
+    },
+    {
+     "parameter": "tn",
+     "label": "Total nitrogen",
+     "unit": "mg/L",
+     "comparator": "le",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "po4",
+     "label": "Phosphate",
+     "unit": "mg/L",
+     "comparator": "le",
+     "level": "limit",
+     "max": 2,
+     "basis": "PO4-P"
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "le",
+     "level": "limit",
+     "max": 230
+    }
+   ]
+  },
+  {
+   "key": "dpcc-lab-report-header",
+   "name": "DPCC laboratory report header (STP analysis reports, Jul–Sep 2026)",
+   "authority": "Delhi Pollution Control Committee, Water Laboratory",
+   "instrument": "'STP Standard' row printed in DPCC monthly STP analysis reports",
+   "instrument_type": "laboratory_header",
+   "jurisdiction": "NCT of Delhi",
+   "applies_to": "Sewage treatment plants in Delhi",
+   "status": "reference",
+   "citation": {
+    "source_ref": "S7a–S7c",
+    "title": "DPCC STP analysis reports, July–September 2026",
+    "locator": "standard row, PDF page 1 of each report"
+   },
+   "notes": [
+    "A laboratory header, not a statutory notification.",
+    "Total nitrogen is not among the headings; that does not remove a requirement in a consent or direction."
+   ],
+   "limits": [
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 6.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "tss",
+     "label": "TSS",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "cod",
+     "label": "COD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 50
+    },
+    {
+     "parameter": "og",
+     "label": "Oil and grease",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "nh3",
+     "label": "Ammoniacal nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5,
+     "basis": "ammoniacal nitrogen"
+    },
+    {
+     "parameter": "po4",
+     "label": "Dissolved phosphate",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 2,
+     "basis": "as P"
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "max",
+     "level": "limit",
+     "max": 230
+    }
+   ]
+  },
+  {
+   "key": "delhi-hc-2024-04-08",
+   "name": "Delhi High Court judgment of 8 April 2024 (para 32)",
+   "authority": "High Court of Delhi",
+   "instrument": "W.P.(C) 7594/2018 and 9617/2022, judgment of 8 April 2024, para 32",
+   "instrument_type": "judicial_order",
+   "issued_on": "2024-04-08",
+   "jurisdiction": "NCT of Delhi",
+   "applies_to": "Sewage treatment plants in Delhi",
+   "status": "reference",
+   "citation": {
+    "source_ref": "S8",
+    "title": "Delhi High Court judgment of 8 April 2024",
+    "locator": "para 32, PDF pp. 14–15"
+   },
+   "notes": [
+    "Delhi-specific judicial reference; differs from the DPCC profile; not a countrywide notification."
+   ],
+   "limits": [
+    {
+     "parameter": "ph",
+     "label": "pH",
+     "unit": "pH units",
+     "comparator": "range",
+     "level": "limit",
+     "min": 5.5,
+     "max": 9.0
+    },
+    {
+     "parameter": "bod",
+     "label": "BOD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "tss",
+     "label": "TSS",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 20
+    },
+    {
+     "parameter": "cod",
+     "label": "COD",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 50
+    },
+    {
+     "parameter": "nh3",
+     "label": "Ammoniacal nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 5,
+     "basis": "NH4-N"
+    },
+    {
+     "parameter": "tn",
+     "label": "Total nitrogen",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 10
+    },
+    {
+     "parameter": "tp",
+     "label": "Total phosphorus",
+     "unit": "mg/L",
+     "comparator": "max",
+     "level": "limit",
+     "max": 1
+    },
+    {
+     "parameter": "fc",
+     "label": "Faecal coliform",
+     "unit": "MPN/100 mL",
+     "comparator": "lt",
+     "level": "limit",
+     "max": 230
+    }
+   ]
+  }
+ ]
+}
