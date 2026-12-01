@@ -226,7 +226,7 @@
   function newFolder() {
     AOS.form("New folder", [{ id: "name", label: "Folder name", type: "text", required: true }], {
       submitLabel: "Create",
-      onSubmit: async function (v) {
+      onSave: async function (v) {
         var name = (v.name || "").trim().replace(/[\/]/g, "-");
         if (!name) return;
         if (childrenOf(CWD).some(function (r) { return isFolder(r) && r.name === name; })) { AOS.toast && AOS.toast("A folder with that name already exists"); return; }
@@ -239,7 +239,7 @@
   function rename(r) {
     AOS.form("Rename", [{ id: "name", label: "Name", type: "text", required: true, value: r.name }], {
       submitLabel: "Save",
-      onSubmit: async function (v) {
+      onSave: async function (v) {
         var name = (v.name || "").trim().replace(/[\/]/g, "-");
         if (!name || name === r.name) return;
         var oldPath = isFolder(r) ? join(r.folder || "/", r.name) : null;
@@ -288,7 +288,7 @@
       { id: "purpose", label: "Purpose (optional)", type: "text" }
     ], {
       submitLabel: "Send offer",
-      onSubmit: async function (v) {
+      onSave: async function (v) {
         var to = (v.to_tenant || "").trim().toLowerCase();
         if (!to) return;
         try {
