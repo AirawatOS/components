@@ -4,7 +4,7 @@
 # come through the host's tile proxy (/bridge/tile/osm, /bridge/tile/esri-imagery), limits come from the standard record.
 component_id: ds:airawatdeveloper:app/stp-monitor
 kind: app
-version: 0.1.0
+version: 0.1.1
 provider: ds:airawatdeveloper:developer
 display_name: STP Monitor
 icon: 🧪
