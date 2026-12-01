@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STP Monitor</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="30" height="30"><circle cx="16" cy="16" r="15" fill="var(--accent)"/><circle cx="16" cy="15" r="8" fill="#fff"/><path d="M9.5 16.5q3.2-3 6.5 0t6.5 0" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M16 5v3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <h1 id="appTitle">STP Monitor</h1>
+        <p class="sub">Sewage treatment plant effluent quality</p>
+      </div>
+    </header>
+
+    <section class="period" aria-label="Reporting period">
+      <label for="periodSel">Reporting period</label>
+      <select id="periodSel"></select>
+      <p class="src" id="srcLine"></p>
+      <label for="cmpSel">Compare with</label>
+      <select id="cmpSel"></select>
+      <p class="src" id="cmpNote"></p>
+    </section>
+
+    <section class="summary" aria-label="Status summary">
+      <div class="bar" id="statusBar" role="img" aria-label="Share of plants by status"></div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <div class="search">
+      <label class="sr" for="q">Search plants</label>
+      <input id="q" type="search" placeholder="Search plant name" autocomplete="off">
+    </div>
+
+    <ul class="list" id="list"></ul>
+
+    <button class="sheet-toggle" id="sheetToggle" type="button" aria-expanded="false" aria-controls="list">Plants</button>
+  </aside>
+
+  <main class="stage">
+    <div id="map" aria-label="Map of sewage treatment plants in Delhi"></div>
+    <div class="legend" aria-label="Map legend">
+      <div><i class="dot s-green"></i>Meeting standards</div>
+      <div><i class="dot s-red"></i>Not meeting standards</div>
+      <div><i class="dot s-orange"></i>Other / insufficient evidence</div>
+      <div class="lg-wtp"><i class="dot wtp"></i>Water treatment plant</div>
+    </div>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-x" id="modalX" type="button" aria-label="Close">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="/shared/aos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

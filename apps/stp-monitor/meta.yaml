@@ -9,6 +9,6 @@ provider: ds:airawatdeveloper:developer
 display_name: STP Monitor
 icon: 🧪
 entrypoint: index.html
-bundle: dist
+bundle: dist          # one self-contained index.html, built from src/ by build.py
 sandboxed: true
 required_schemas: [water.treatment_plant, water.effluent_report, water.effluent_standard]
