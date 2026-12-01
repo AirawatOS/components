@@ -1,0 +1,95 @@
+{
+ "title": "water.treatment_plant",
+ "description": "A water, sewage or effluent treatment plant: where it is, what kind, who runs it.",
+ "type": "object",
+ "x-kind": "entity",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "id",
+  "name",
+  "plant_type"
+ ],
+ "properties": {
+  "schema": {
+   "const": "water.treatment_plant"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^ds:[a-z0-9-]+:\\S+$"
+  },
+  "tenant": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "site_key": {
+   "type": "string",
+   "description": "Stable key used to join reports to the plant (e.g. okhla)."
+  },
+  "name": {
+   "type": "string"
+  },
+  "plant_type": {
+   "type": "string",
+   "enum": [
+    "STP",
+    "WTP",
+    "CETP",
+    "other"
+   ],
+   "description": "Sewage, water or common effluent treatment plant."
+  },
+  "operator": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "location": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "required": [
+    "lat",
+    "lon"
+   ],
+   "properties": {
+    "lat": {
+     "type": "number"
+    },
+    "lon": {
+     "type": "number"
+    }
+   },
+   "description": "WGS84 point; null when the plant has no known location."
+  },
+  "capacity_mgd": {
+   "type": [
+    "number",
+    "null"
+   ]
+  },
+  "ward": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "source": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "observed_at": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ }
+}

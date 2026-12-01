@@ -1,0 +1,24 @@
+# STP Effluent Monitor (kind=solution) — treatment plants on a map, coloured by whether their outlet meets the
+# effluent standards, with inlet / outlet / online-monitoring values per phase and unit. Generic: any city installs it
+# and loads its own plant layer (GeoJSON) and laboratory reports (JSON, later a daily API). Converted from the
+# "Delhi STP Monitor" prototype (DJB plant shapefile + DPCC September 2026 report); see README.md.
+component_id: ds:airawatdeveloper:solution/stp-effluent-monitor
+kind: solution
+version: 0.1.0
+provider: ds:airawatdeveloper:developer
+display_name: STP Effluent Monitor
+description: >
+  Sewage treatment plant effluent compliance on a map. Plants from the utility's layer; monthly (later daily)
+  laboratory reports with inlet, outlet and OLMS values; limits from a governed standard; status as the laboratory
+  reports it. Satellite and street basemaps through the host.
+members:
+  - { ref: water.treatment_plant@0.1.0,   kind: schema, layer: network }
+  - { ref: water.effluent_report@0.1.0,   kind: schema, layer: network }
+  - { ref: water.effluent_standard@0.1.0, kind: schema, layer: network }
+  - { ref: ds:airawatdeveloper:driver/stp-plants,  kind: driver }
+  - { ref: ds:airawatdeveloper:driver/stp-reports, kind: driver }
+  - { ref: ds:airawatdeveloper:app/stp-monitor,    kind: app }
+inputs:                      # per-install data the administrator provides
+  - { env: PLANTS_FILE_ID, for: stp-plants,  required: true,  hint: "GeoJSON FeatureCollection of plant points (e.g. converted from the utility's shapefile)" }
+  - { env: SITE_KEYS,      for: stp-plants,  required: false, hint: "JSON {plant name: report key} where the names differ" }
+  - { env: REPORT_FILE_ID, for: stp-reports, required: true,  hint: "the laboratory report JSON (contract in README.md)" }

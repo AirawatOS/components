@@ -1,0 +1,1605 @@
+{
+ "meta": {
+  "period": "2026-09",
+  "periodLabel": "September 2026",
+  "issuedOn": "2026-10-06",
+  "issuedBy": "Delhi Pollution Control Committee, Water Laboratory",
+  "source": "DPCC analysis report of STPs, September 2026 (DPCC/W/STP/26-27/151-180), transcribed",
+  "note": "Transcribed from the scanned report; checked against the scan for Yamuna Vihar (reports 159, 160) and Chilla (169)."
+ },
+ "standards": {
+  "ph": {
+   "min": 6.5,
+   "max": 9.0
+  },
+  "tss": {
+   "max": 10
+  },
+  "bod": {
+   "max": 10
+  },
+  "cod": {
+   "max": 50
+  },
+  "og": {
+   "max": 10
+  },
+  "nh3": {
+   "max": 5
+  },
+  "po4": {
+   "max": 2
+  },
+  "fc": {
+   "max": 230
+  }
+ },
+ "sites": [
+  {
+   "id": "coronation-pillar",
+   "name": "Coronation Pillar",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/151",
+     "serial": 14,
+     "samplingDate": "2026-09-03",
+     "tab": "30 MGD plant",
+     "phases": [
+      {
+       "label": "Phase I & II",
+       "capacityMGD": 20,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 196,
+        "bod": 150,
+        "cod": 312,
+        "og": 13.2,
+        "nh3": 10,
+        "po4": 11.5,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 8,
+        "bod": 6,
+        "cod": 28,
+        "og": 0.8,
+        "nh3": 3.4,
+        "po4": 0.8,
+        "fc": 130
+       },
+       "olms": {
+        "ph": 7.46,
+        "tss": 7.56,
+        "bod": 5.9,
+        "cod": 24.64,
+        "nh3": 1.43
+       },
+       "olmsNote": null
+      },
+      {
+       "label": "Phase III",
+       "capacityMGD": 10,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.3,
+        "tss": 200,
+        "bod": 152.5,
+        "cod": 424,
+        "og": 10.8,
+        "nh3": 11.5,
+        "po4": 9.5,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.6,
+        "tss": 7,
+        "bod": 4,
+        "cod": 20,
+        "og": 1.2,
+        "nh3": 2.7,
+        "po4": 0.7,
+        "fc": 120
+       },
+       "olms": {
+        "ph": 7.45,
+        "tss": 7.63,
+        "bod": 5.77,
+        "cod": 22.1,
+        "nh3": 1.27
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/152",
+     "serial": 15,
+     "samplingDate": "2026-09-03",
+     "tab": "70 MGD plant",
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 70,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.5,
+        "tss": 182,
+        "bod": 166,
+        "cod": 376,
+        "og": 11.2,
+        "nh3": 14.6,
+        "po4": 7.8,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.8,
+        "tss": 8,
+        "bod": 7,
+        "cod": 44,
+        "og": 1.6,
+        "nh3": 2.9,
+        "po4": 0.9,
+        "fc": 180
+       },
+       "olms": {
+        "ph": 6.96,
+        "tss": 6.22,
+        "bod": 5.65,
+        "cod": 25.15,
+        "nh3": 1.89
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rohini",
+   "name": "Rohini",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/153",
+     "serial": 16,
+     "samplingDate": "2026-09-03",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 15,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.3,
+        "tss": 210,
+        "bod": 115,
+        "cod": 324,
+        "og": 12,
+        "nh3": 11.4,
+        "po4": 10.6,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 9,
+        "bod": 6,
+        "cod": 36,
+        "og": 0.4,
+        "nh3": 3,
+        "po4": 0.6,
+        "fc": 110
+       },
+       "olms": {
+        "ph": 7.3,
+        "tss": 8.59,
+        "bod": 7.11,
+        "cod": 37.6,
+        "nh3": 2.42
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rithala",
+   "name": "Rithala",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/154",
+     "serial": 17,
+     "samplingDate": "2026-09-03",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Phase I",
+       "capacityMGD": 40,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.4,
+        "tss": 146,
+        "bod": 122,
+        "cod": 384,
+        "og": 15.2,
+        "nh3": 1,
+        "po4": 10,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 9,
+        "bod": 8,
+        "cod": 48,
+        "og": 2,
+        "nh3": 3.3,
+        "po4": 0.7,
+        "fc": 150
+       },
+       "olms": {
+        "ph": 7.36,
+        "tss": 7.96,
+        "bod": 6.82,
+        "cod": 32.44,
+        "nh3": 4.22
+       },
+       "olmsNote": null
+      },
+      {
+       "label": "Phase II",
+       "capacityMGD": 40,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.4,
+        "tss": 186,
+        "bod": 125,
+        "cod": 348,
+        "og": 12,
+        "nh3": 2.5,
+        "po4": 11.5,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.5,
+        "tss": 8,
+        "bod": 7,
+        "cod": 24,
+        "og": 1.6,
+        "nh3": 3,
+        "po4": 0.9,
+        "fc": 140
+       },
+       "olms": {
+        "ph": 7.58,
+        "tss": 9.1,
+        "bod": 7.37,
+        "cod": 29.86,
+        "nh3": 1.4
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pappankalan",
+   "name": "Pappankalan",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/155",
+     "serial": 18,
+     "samplingDate": "2026-09-08",
+     "tab": "Old",
+     "phases": [
+      {
+       "label": "Old plant",
+       "capacityMGD": 20,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.5,
+        "tss": 204,
+        "bod": 126,
+        "cod": 388,
+        "og": 13.2,
+        "nh3": 14.7,
+        "po4": 9.9,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.1,
+        "tss": 6,
+        "bod": 5,
+        "cod": 36,
+        "og": 0.8,
+        "nh3": 2.3,
+        "po4": 0.5,
+        "fc": 180
+       },
+       "olms": {
+        "ph": 7.67,
+        "tss": 8.65,
+        "bod": 6.32,
+        "cod": 27.71,
+        "nh3": 1.86
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/156",
+     "serial": 19,
+     "samplingDate": "2026-09-08",
+     "tab": "New",
+     "phases": [
+      {
+       "label": "New plant",
+       "capacityMGD": 20,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.5,
+        "tss": 200,
+        "bod": 165,
+        "cod": 388,
+        "og": 12.8,
+        "nh3": 11.6,
+        "po4": 9.9,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.6,
+        "tss": 8,
+        "bod": 7,
+        "cod": 32,
+        "og": 1.6,
+        "nh3": 3.1,
+        "po4": 0.3,
+        "fc": 110
+       },
+       "olms": {
+        "ph": 7.46,
+        "tss": 5.94,
+        "bod": 5.11,
+        "cod": 28.26,
+        "nh3": 1.8
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "najafgarh",
+   "name": "Najafgarh",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/157",
+     "serial": 20,
+     "samplingDate": "2026-09-08",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 5,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 194,
+        "bod": 220,
+        "cod": 344,
+        "og": 10.4,
+        "nh3": 9.3,
+        "po4": 8.9,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 8,
+        "bod": 6,
+        "cod": 48,
+        "og": 2,
+        "nh3": 1.4,
+        "po4": 0.5,
+        "fc": 72
+       },
+       "olms": {
+        "ph": 7.31,
+        "tss": 6.9,
+        "bod": 5.9,
+        "cod": 28.1,
+        "nh3": 2.02
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "yamuna-vihar",
+   "name": "Yamuna Vihar",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/160",
+     "serial": 23,
+     "samplingDate": "2026-09-09",
+     "tab": "Phase I & II",
+     "phases": [
+      {
+       "label": "Phase I",
+       "capacityMGD": 10,
+       "sampled": true,
+       "status": "not_meeting",
+       "remark": "Not meeting the standard w.r.t. TSS, BOD, COD & Fecal Coliform",
+       "inlet": {
+        "ph": 7.6,
+        "tss": 194,
+        "bod": 152.5,
+        "cod": 308,
+        "og": 13.2,
+        "nh3": 10.8,
+        "po4": 15.6,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.9,
+        "tss": 81,
+        "bod": 48,
+        "cod": 104,
+        "og": 2.4,
+        "nh3": 2.2,
+        "po4": 1.5,
+        "fc": 18000
+       },
+       "olms": {
+        "ph": 7.33,
+        "tss": 27.35,
+        "bod": 18.7,
+        "cod": 80.06,
+        "nh3": 29.07
+       },
+       "olmsNote": null
+      },
+      {
+       "label": "Phase II",
+       "capacityMGD": 15,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.6,
+        "tss": 170,
+        "bod": 151,
+        "cod": 352,
+        "og": 12,
+        "nh3": 13,
+        "po4": 9,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.2,
+        "tss": 7,
+        "bod": 6,
+        "cod": 40,
+        "og": 1.6,
+        "nh3": 2.7,
+        "po4": 0.6,
+        "fc": 130
+       },
+       "olms": {
+        "ph": 7.55,
+        "tss": 5.32,
+        "bod": 4.01,
+        "cod": 17.68,
+        "nh3": 4.18
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/159",
+     "serial": 22,
+     "samplingDate": "2026-09-09",
+     "tab": "Phase III",
+     "phases": [
+      {
+       "label": "Phase III",
+       "capacityMGD": 25,
+       "sampled": true,
+       "status": "not_meeting",
+       "remark": "Not meeting the standard w.r.t. TSS, BOD, COD & Fecal Coliform",
+       "inlet": {
+        "ph": 7.4,
+        "tss": 296,
+        "bod": 133,
+        "cod": 408,
+        "og": 14.8,
+        "nh3": 11,
+        "po4": 9.3,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 109,
+        "bod": 42,
+        "cod": 144,
+        "og": 3.2,
+        "nh3": 1.5,
+        "po4": 1.6,
+        "fc": 64000
+       },
+       "olms": {
+        "ph": 7.33,
+        "tss": 27.35,
+        "bod": 18.7,
+        "cod": 80.06,
+        "nh3": 29.07
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "okhla",
+   "name": "Okhla",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/161",
+     "serial": 24,
+     "samplingDate": "2026-09-09",
+     "tab": "124 MGD",
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 124,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 194,
+        "bod": 146,
+        "cod": 368,
+        "og": 15.2,
+        "nh3": 11.6,
+        "po4": 12.3,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.2,
+        "tss": 9,
+        "bod": 7,
+        "cod": 36,
+        "og": 1.2,
+        "nh3": 2.7,
+        "po4": 1.6,
+        "fc": 120
+       },
+       "olms": {
+        "ph": 7.2,
+        "tss": 6.57,
+        "bod": 5.63,
+        "cod": 25.67,
+        "nh3": 2.82
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/162",
+     "serial": 25,
+     "samplingDate": "2026-09-09",
+     "tab": "16 MGD",
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 16,
+       "sampled": true,
+       "status": "not_meeting",
+       "remark": "Not meeting the standard w.r.t. TSS, BOD, COD & Fecal Coliform",
+       "inlet": {
+        "ph": 7.5,
+        "tss": 218,
+        "bod": 170,
+        "cod": 388,
+        "og": 15.2,
+        "nh3": 11.4,
+        "po4": 13.8,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 48,
+        "bod": 26,
+        "cod": 64,
+        "og": 2,
+        "nh3": 3.2,
+        "po4": 1.8,
+        "fc": 1500
+       },
+       "olms": {
+        "ph": 7.59,
+        "tss": 9.04,
+        "bod": 7.88,
+        "cod": 35.01,
+        "nh3": 4.67
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/163",
+     "serial": 26,
+     "samplingDate": "2026-09-09",
+     "tab": "30 MGD",
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 30,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.6,
+        "tss": 228,
+        "bod": 150,
+        "cod": 388,
+        "og": 14.8,
+        "nh3": 11.2,
+        "po4": 7.7,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 7,
+        "bod": 6,
+        "cod": 28,
+        "og": 0.8,
+        "nh3": 2.8,
+        "po4": 0.8,
+        "fc": 140
+       },
+       "olms": {
+        "ph": 7.21,
+        "tss": 4.74,
+        "bod": 5.4,
+        "cod": 27.96,
+        "nh3": 1.58
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "narela",
+   "name": "Narela",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/164",
+     "serial": 27,
+     "samplingDate": "2026-09-10",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 10,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.6,
+        "tss": 192,
+        "bod": 124,
+        "cod": 360,
+        "og": 10.8,
+        "nh3": 11.5,
+        "po4": 1.6,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 5,
+        "bod": 4,
+        "cod": 48,
+        "og": 1.2,
+        "nh3": 1.3,
+        "po4": 0.9,
+        "fc": 79
+       },
+       "olms": {
+        "ph": 7.46,
+        "tss": 5.78,
+        "bod": 4.42,
+        "cod": 23.32,
+        "nh3": 2.16
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delhi-gate",
+   "name": "Delhi Gate",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/165",
+     "serial": 28,
+     "samplingDate": "2026-09-14",
+     "tab": "Old",
+     "phases": [
+      {
+       "label": "Phase I",
+       "capacityMGD": 2.2,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.5,
+        "tss": 186,
+        "bod": 171,
+        "cod": 364,
+        "og": 11.2,
+        "nh3": 11.1,
+        "po4": 7.4,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 9,
+        "bod": 7,
+        "cod": 36,
+        "og": 1.6,
+        "nh3": 2.4,
+        "po4": 1.4,
+        "fc": 170
+       },
+       "olms": {
+        "ph": 7.51,
+        "tss": 21.0,
+        "bod": 4.09,
+        "cod": 6.16,
+        "nh3": 2.1
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/166",
+     "serial": 29,
+     "samplingDate": "2026-09-14",
+     "tab": "New",
+     "phases": [
+      {
+       "label": "Phase II",
+       "capacityMGD": 15,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.6,
+        "tss": 174,
+        "bod": 136,
+        "cod": 324,
+        "og": 14.8,
+        "nh3": 13.6,
+        "po4": 9.6,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.2,
+        "tss": 8,
+        "bod": 6,
+        "cod": 36,
+        "og": 0.4,
+        "nh3": 1.4,
+        "po4": 0.9,
+        "fc": 180
+       },
+       "olms": {
+        "ph": 7.9,
+        "tss": 22.5,
+        "bod": 6.7,
+        "cod": 0.25,
+        "nh3": 4.68
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sen-nursing-home",
+   "name": "Sen Nursing Home (SNH)",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/167",
+     "serial": 30,
+     "samplingDate": "2026-09-14",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 2.2,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 212,
+        "bod": 167,
+        "cod": 392,
+        "og": 12,
+        "nh3": 10.7,
+        "po4": 12.8,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 8,
+        "bod": 5,
+        "cod": 48,
+        "og": 2,
+        "nh3": 3.2,
+        "po4": 0.9,
+        "fc": 210
+       },
+       "olms": {
+        "ph": 7.52,
+        "tss": 28.65,
+        "bod": 4.55,
+        "cod": 7.15,
+        "nh3": 2.64
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chilla",
+   "name": "Chilla",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/169",
+     "serial": 32,
+     "samplingDate": "2026-09-14",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 9,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standard",
+       "inlet": {
+        "ph": 7.5,
+        "tss": 198,
+        "bod": 175,
+        "cod": 356,
+        "og": 11.2,
+        "nh3": 13.9,
+        "po4": 12.4,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 8,
+        "bod": 5,
+        "cod": 46,
+        "og": 1.2,
+        "nh3": 3.6,
+        "po4": 1.8,
+        "fc": 120
+       },
+       "olms": {
+        "ph": 7.72,
+        "tss": 29.9,
+        "bod": 7.54,
+        "cod": 9.06,
+        "nh3": 2.45
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kondli",
+   "name": "Kondli",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/170",
+     "serial": 33,
+     "samplingDate": "2026-09-14",
+     "tab": "Phase I\u2013III",
+     "phases": [
+      {
+       "label": "Phase I",
+       "capacityMGD": 10,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 216,
+        "bod": 158,
+        "cod": 320,
+        "og": 12.4,
+        "nh3": 13,
+        "po4": 12.7,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 8,
+        "bod": 6,
+        "cod": 40,
+        "og": 1.6,
+        "nh3": 2.7,
+        "po4": 0.7,
+        "fc": 220
+       },
+       "olms": {
+        "ph": 7.55,
+        "tss": 5.6,
+        "bod": 3.9,
+        "cod": 24.3,
+        "nh3": 1.44
+       },
+       "olmsNote": null
+      },
+      {
+       "label": "Phase II & III",
+       "capacityMGD": "25 + 10",
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.6,
+        "tss": 214,
+        "bod": 180,
+        "cod": 312,
+        "og": 12.8,
+        "nh3": 11.7,
+        "po4": 11.7,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 6,
+        "bod": 4,
+        "cod": 44,
+        "og": 0.4,
+        "nh3": 4.4,
+        "po4": 0.9,
+        "fc": 170
+       },
+       "olms": {
+        "ph": 7.52,
+        "tss": 9.4,
+        "bod": 8.3,
+        "cod": 34,
+        "nh3": 3.67
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/171",
+     "serial": 34,
+     "samplingDate": "2026-09-14",
+     "tab": "New (Phase IV)",
+     "phases": [
+      {
+       "label": "Phase IV",
+       "capacityMGD": 45,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.6,
+        "tss": 196,
+        "bod": 130,
+        "cod": 408,
+        "og": 14.8,
+        "nh3": 11,
+        "po4": 12,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.3,
+        "tss": 9,
+        "bod": 8,
+        "cod": 24,
+        "og": 0.8,
+        "nh3": 3.8,
+        "po4": 0.8,
+        "fc": 190
+       },
+       "olms": {
+        "ph": 7.46,
+        "tss": 25.38,
+        "bod": 5.92,
+        "cod": 8.46,
+        "nh3": 4.23
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "keshopur",
+   "name": "Keshopur",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/172",
+     "serial": 35,
+     "samplingDate": "2026-09-14",
+     "tab": "Phase II & III",
+     "phases": [
+      {
+       "label": "Phase II",
+       "capacityMGD": 20,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.3,
+        "tss": 298,
+        "bod": 210,
+        "cod": 356,
+        "og": 13.2,
+        "nh3": 11,
+        "po4": 13.1,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 7,
+        "bod": 5,
+        "cod": 28,
+        "og": 1.2,
+        "nh3": 3.1,
+        "po4": 0.7,
+        "fc": 140
+       },
+       "olms": {
+        "ph": 7.51,
+        "tss": 6.93,
+        "bod": 5.16,
+        "cod": 20.49,
+        "nh3": 1.82
+       },
+       "olmsNote": null
+      },
+      {
+       "label": "Phase III",
+       "capacityMGD": 60,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.4,
+        "tss": 296,
+        "bod": 200,
+        "cod": 348,
+        "og": 13.2,
+        "nh3": 11,
+        "po4": 11.1,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.5,
+        "tss": 5,
+        "bod": 4,
+        "cod": 28,
+        "og": 1.2,
+        "nh3": 1.6,
+        "po4": 0.5,
+        "fc": 94
+       },
+       "olms": {
+        "ph": 6.68,
+        "tss": 7.76,
+        "bod": 6.35,
+        "cod": 20.57,
+        "nh3": 2.28
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/173",
+     "serial": 36,
+     "samplingDate": "2026-09-14",
+     "tab": "New (Phase I)",
+     "phases": [
+      {
+       "label": "Phase I",
+       "capacityMGD": 12,
+       "sampled": true,
+       "status": "not_meeting",
+       "remark": "Not meeting the standard w.r.t. TSS, BOD, COD & Fecal Coliform",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 220,
+        "bod": 207,
+        "cod": 400,
+        "og": 12,
+        "nh3": 9.2,
+        "po4": 11.3,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.2,
+        "tss": 28,
+        "bod": 14,
+        "cod": 84,
+        "og": 1.6,
+        "nh3": 1.5,
+        "po4": 1,
+        "fc": 260
+       },
+       "olms": {
+        "ph": 7.62,
+        "tss": 9.85,
+        "bod": 8.31,
+        "cod": 40.03,
+        "nh3": 2.73
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nilothi",
+   "name": "Nilothi",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/174",
+     "serial": 37,
+     "samplingDate": "2026-09-14",
+     "tab": "Old",
+     "phases": [
+      {
+       "label": "Phase I",
+       "capacityMGD": 60,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 178,
+        "bod": 141,
+        "cod": 364,
+        "og": 10.4,
+        "nh3": 13.6,
+        "po4": 0.8,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 9,
+        "bod": 8,
+        "cod": 28,
+        "og": 1.2,
+        "nh3": 3,
+        "po4": 0.5,
+        "fc": 160
+       },
+       "olms": {
+        "ph": 7.73,
+        "tss": 9.02,
+        "bod": 6.44,
+        "cod": 38.65,
+        "nh3": 1.79
+       },
+       "olmsNote": null
+      }
+     ]
+    },
+    {
+     "reportNo": "DPCC/W/STP/26-27/175",
+     "serial": 38,
+     "samplingDate": "2026-09-14",
+     "tab": "New",
+     "phases": [
+      {
+       "label": "Phase II",
+       "capacityMGD": 20,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.2,
+        "tss": 206,
+        "bod": 160,
+        "cod": 360,
+        "og": 10.4,
+        "nh3": 13.8,
+        "po4": 19.1,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.4,
+        "tss": 7,
+        "bod": 5,
+        "cod": 36,
+        "og": 1.6,
+        "nh3": 3.8,
+        "po4": 0.7,
+        "fc": 110
+       },
+       "olms": null,
+       "olmsNote": "OLMS was non operational"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kapashera",
+   "name": "Kapashera",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/176",
+     "serial": 39,
+     "samplingDate": "2026-09-17",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 5,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.3,
+        "tss": 196,
+        "bod": 140,
+        "cod": 432,
+        "og": 12,
+        "nh3": 10,
+        "po4": 12.9,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.6,
+        "tss": 9,
+        "bod": 6,
+        "cod": 40,
+        "og": 1.6,
+        "nh3": 1,
+        "po4": 0.7,
+        "fc": 170
+       },
+       "olms": {
+        "ph": 7.35,
+        "tss": 5.25,
+        "bod": 6.27,
+        "cod": 36.75,
+        "nh3": 2.09
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vasant-kunj",
+   "name": "Vasant Kunj",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/177",
+     "serial": 40,
+     "samplingDate": "2026-09-17",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Phase I",
+       "capacityMGD": 2.2,
+       "sampled": false,
+       "status": "other",
+       "remark": "Sample was not taken due to rehabilitation of STP",
+       "inlet": null,
+       "outlet": null,
+       "olms": null,
+       "olmsNote": null
+      },
+      {
+       "label": "Phase II",
+       "capacityMGD": 3,
+       "sampled": true,
+       "status": "not_meeting",
+       "remark": "Not meeting the standard w.r.t. TSS, BOD & Fecal Coliform",
+       "inlet": {
+        "ph": 7.7,
+        "tss": 228,
+        "bod": 164,
+        "cod": 424,
+        "og": 14,
+        "nh3": 14.3,
+        "po4": 13.1,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.1,
+        "tss": 46,
+        "bod": 25,
+        "cod": 92,
+        "og": 2,
+        "nh3": 4.7,
+        "po4": 1.8,
+        "fc": 8100
+       },
+       "olms": {
+        "ph": 7.63,
+        "tss": 7.72,
+        "bod": 9.23,
+        "cod": 50.64,
+        "nh3": 4.17
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ghitorni",
+   "name": "Ghitorni",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/178",
+     "serial": 41,
+     "samplingDate": "2026-09-17",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 5,
+       "sampled": true,
+       "status": "not_meeting",
+       "remark": "Not meeting the standard w.r.t. TSS, BOD, COD & Fecal Coliform",
+       "inlet": {
+        "ph": 7.5,
+        "tss": 222,
+        "bod": 175,
+        "cod": 432,
+        "og": 13.6,
+        "nh3": 13.6,
+        "po4": 9.4,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.2,
+        "tss": 43,
+        "bod": 24,
+        "cod": 68,
+        "og": 2,
+        "nh3": 4.8,
+        "po4": 1.1,
+        "fc": 17000
+       },
+       "olms": null,
+       "olmsNote": "OLMS was non operational"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mehrauli",
+   "name": "Mehrauli",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/179",
+     "serial": 42,
+     "samplingDate": "2026-09-17",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 5,
+       "sampled": true,
+       "status": "not_meeting",
+       "remark": "Not meeting the standard w.r.t. TSS, BOD, COD & Fecal Coliform",
+       "inlet": {
+        "ph": 7.2,
+        "tss": 194,
+        "bod": 182,
+        "cod": 352,
+        "og": 11.6,
+        "nh3": 11.3,
+        "po4": 10.6,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.5,
+        "tss": 36,
+        "bod": 26,
+        "cod": 64,
+        "og": 1.6,
+        "nh3": 3.3,
+        "po4": 1.3,
+        "fc": 11000
+       },
+       "olms": {
+        "ph": 7.7,
+        "tss": 25.22,
+        "bod": 15.82,
+        "cod": 71.64,
+        "nh3": 8.03
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sonia-vihar",
+   "name": "Sonia Vihar",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/158",
+     "serial": 21,
+     "samplingDate": "2026-09-09",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 7,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.8,
+        "tss": 180,
+        "bod": 145,
+        "cod": 328,
+        "og": 13.2,
+        "nh3": 11.1,
+        "po4": 9.1,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.2,
+        "tss": 8,
+        "bod": 5,
+        "cod": 24,
+        "og": 1.6,
+        "nh3": 1.3,
+        "po4": 0.5,
+        "fc": 140
+       },
+       "olms": {
+        "ph": 7.6,
+        "tss": 7.3,
+        "bod": 3.5,
+        "cod": 24.7,
+        "nh3": 3.5
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "akshardham",
+   "name": "Akshardham",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/168",
+     "serial": 31,
+     "samplingDate": "2026-09-14",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 1,
+       "sampled": true,
+       "status": "meeting",
+       "remark": "Meeting the standards",
+       "inlet": {
+        "ph": 7.4,
+        "tss": 194,
+        "bod": 163,
+        "cod": 316,
+        "og": 11.6,
+        "nh3": 8.9,
+        "po4": 9.6,
+        "fc": null
+       },
+       "outlet": {
+        "ph": 7.2,
+        "tss": 4,
+        "bod": 2,
+        "cod": 32,
+        "og": 2,
+        "nh3": 3.3,
+        "po4": 1.2,
+        "fc": 72
+       },
+       "olms": {
+        "ph": 7.5,
+        "tss": 7.35,
+        "bod": 1.0,
+        "cod": 0.33,
+        "nh3": 0.96
+       },
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "molar-band",
+   "name": "Molar Band (mini STP)",
+   "reports": [
+    {
+     "reportNo": "DPCC/W/STP/26-27/180",
+     "serial": 43,
+     "samplingDate": "2026-09-17",
+     "tab": null,
+     "phases": [
+      {
+       "label": "Main plant",
+       "capacityMGD": 0.66,
+       "sampled": false,
+       "status": "other",
+       "remark": "Sample was not taken due to rehabilitation of STP",
+       "inlet": null,
+       "outlet": null,
+       "olms": null,
+       "olmsNote": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

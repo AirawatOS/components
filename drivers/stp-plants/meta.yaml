@@ -1,0 +1,16 @@
+# stp-plants (kind=driver) — treatment plant LOCATIONS (STP/WTP/CETP) from an uploaded GeoJSON into
+# `water.treatment_plant`. Generic: which properties hold name/type is config; names whose report key differs from
+# the plain slug are mapped by SITE_KEYS (config, not code). Confined — only I/O is the broker (file get, writes).
+component_id: ds:airawatdeveloper:driver/stp-plants
+kind: driver
+version: 0.1.0
+provider: ds:airawatdeveloper:developer
+display_name: Treatment Plant Locations
+entrypoint: run.py
+confinement_min: L1
+reads: []
+writes: [water.treatment_plant]
+files: [get]
+config: [PLANTS_FILE_ID, NAME_FIELD, TYPE_FIELD, SITE_KEYS, OPERATOR, SOURCE]
+scopes:
+  - { verb: write, scope: water.treatment_plant }

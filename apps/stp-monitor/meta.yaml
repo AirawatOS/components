@@ -1,0 +1,14 @@
+# stp-monitor (kind=app) — a map of treatment plants coloured by effluent compliance, with inlet / outlet / OLMS values
+# per phase and unit, from governed records only (water.treatment_plant, water.effluent_report, water.effluent_standard)
+# via AOS.query. Converted from the "Delhi STP Monitor" prototype: Leaflet is packaged with the app (no CDN), basemaps
+# come through the host's tile proxy (/bridge/tile/osm, /bridge/tile/esri-imagery), limits come from the standard record.
+component_id: ds:airawatdeveloper:app/stp-monitor
+kind: app
+version: 0.1.0
+provider: ds:airawatdeveloper:developer
+display_name: STP Monitor
+icon: 🧪
+entrypoint: index.html
+bundle: dist
+sandboxed: true
+required_schemas: [water.treatment_plant, water.effluent_report, water.effluent_standard]

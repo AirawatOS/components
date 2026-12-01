@@ -1,0 +1,218 @@
+{
+ "title": "water.effluent_standard",
+ "description": "Discharge limits a treatment plant's outlet is checked against, with the authority that set them.",
+ "type": "object",
+ "x-kind": "record",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "id",
+  "name",
+  "limits"
+ ],
+ "properties": {
+  "schema": {
+   "const": "water.effluent_standard"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^ds:[a-z0-9-]+:\\S+$"
+  },
+  "tenant": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "name": {
+   "type": "string"
+  },
+  "authority": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "legal_basis": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "effective_from": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "applies_to": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "limits": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "ph": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    },
+    "tss": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    },
+    "bod": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    },
+    "cod": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    },
+    "og": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    },
+    "nh3": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    },
+    "po4": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    },
+    "fc": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "min": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "max": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    }
+   },
+   "description": "Per parameter: min and/or max (units as in water.effluent_report)."
+  },
+  "source": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "observed_at": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ }
+}
