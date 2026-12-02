@@ -4,18 +4,20 @@
 # threshold rules, writing each as a governance.rule PROPOSAL — CITED to the exact source chunk (chunk_hash,
 # resolvable + tamper-evident) and carrying the document's legal_force (a binding order ⇒ mandatory rule).
 # Proposals; a human approves before they go live to the rules-evaluation engine. AI proposes, never enacts.
-component_id: ds:airawat:engine/rule-extract
+component_id: ds:airawatdeveloper:engine/rule-extract
 kind: engine
-version: 0.1.0
-provider: ds:airawat:developer
+version: 0.1.6   # 0.1.6: declares the knowledge.ingest_request read+write it uses (the listing/grants lacked it → every run crashed with 403 after extracting, the request never reached 'rules_proposed', and the same document was re-extracted on every run, starving newer ones); the progress write is best-effort · 0.1.5: 0.1.5: checks each value's shape — one number for a threshold, two (min, max) for between; numbers given as text are read; anything else is not written · 0.1.4: asks for a 2,500-token answer budget (EXTRACT_MAX_TOKENS) and an immediate JSON answer — the reasoning model spent the default 2,100 tokens thinking and returned nothing for most sections; logs each section's yield · 0.1.3: writes only QUANTITATIVE norms with value as a list (governance.rule requires metric + operator + value; non-quantitative ones were refused, 422) · 0.1.2: scheduled-safe — with no DOC_ID only documents whose ingest request is indexed, once, with the request's focus / cap ·   # 0.1.1: runs for any tenant (no kmc fallback); EXTRACT_FOCUS spends the chunk cap on the sections that mention the topic; skips non-object model output (the Aug crash)
+provider: ds:airawatdeveloper:developer
 display_name: Guideline → Rule Extractor
 entrypoint: run.py
 confinement_min: L1
-reads: [knowledge.document, knowledge.version, knowledge.chunk, governance.rule]
-writes: [governance.rule]
+reads: [knowledge.document, knowledge.version, knowledge.chunk, governance.rule, knowledge.ingest_request]
+writes: [governance.rule, knowledge.ingest_request]
 scopes:
   - { verb: read,  scope: knowledge.document }
   - { verb: read,  scope: knowledge.version }
   - { verb: read,  scope: knowledge.chunk }
   - { verb: read,  scope: governance.rule }
   - { verb: write, scope: governance.rule }
+  - { verb: read,  scope: knowledge.ingest_request }
+  - { verb: write, scope: knowledge.ingest_request }
