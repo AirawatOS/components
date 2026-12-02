@@ -156,7 +156,8 @@ def main():
         # (2) EXTRACT only for sections not already covered by a rule (idempotent — deterministic ids by eId,
         #     so a re-run overwrites rather than duplicating; and we skip the LLM for already-covered sections).
         covered = {e for e in ((r.get("source") or {}).get("eid") for r in mine) if e}
-        todo = [c for c in chunks if c.get("locator", {}).get("eid") not in covered]
+        covered_h = {h for h in ((r.get("source") or {}).get("chunk_hash") for r in mine) if h}   # 0.1.7: sections with no eId
+        todo = [c for c in chunks if c.get("locator", {}).get("eid") not in covered and c.get("chunk_hash") not in covered_h]
         rq = reqs.get(did) or {}
         focus = [f.strip().lower() for f in (rq.get("focus") or os.environ.get("EXTRACT_FOCUS") or "").split(",") if f.strip()]
         if rq.get("max_extract"):
@@ -170,7 +171,8 @@ def main():
             todo2 = [todo[int(i * stride)] for i in range(cap)]
             print(f"  {did}: {len(todo)} uncovered sections; sampling {cap} evenly (MAX_EXTRACT_CHUNKS).")
             todo = todo2
-        n = 0; model = None; skipped = 0
+        n = 0; model = None; skipped = 0; kept = 0
+        by_id = {r.get("id"): r for r in all_rules}               # 0.1.7: never overwrite a rule a person reviewed
         for ch in todo:
             loc = ch.get("locator", {}); label = _section_label(loc); eid = loc.get("eid")
             prompt = PROMPT.format(title=doc.get("title"), doc_class=doc.get("doc_class", "document"),
@@ -214,6 +216,9 @@ def main():
                                   "citation": f"{doc.get('title')}, {label}", "derived_via": receipt},
                        "produced_by": {"component": CID, "model": model}, "tenant": T}
                 obj = {k: v for k, v in obj.items() if v is not None}   # omit unset optional fields (house rule R4)
+                ex = by_id.get(obj["id"]) or {}
+                if ex and (ex.get("status") not in (None, "", "proposed") or ex.get("approved_by") or ex.get("reviewed_by")):
+                    kept += 1; continue                           # a reviewed rule is the person's decision — keep it
                 _call("/v1/write", {"scope": "governance.rule", "id": obj["id"], "object": obj,
                                     "valid_time": {"from": now}, "asserted_at": now})
                 n += 1
@@ -225,6 +230,8 @@ def main():
             except urllib.error.HTTPError as e:
                 print(f"  {did}: could not record progress on {rq['id']} ({e.code}) — rules above were written")
         print(f"  {did}: {skipped} non-quantitative statement(s) not written (governance.rule needs metric + operator + value)")
+        if kept:
+            print(f"  {did}: {kept} reviewed rule(s) left as the reviewer decided (not overwritten)")
         print(f"  {did}: re-linked {relinked} existing rule(s) to current content; extracted {n} new "
               f"(model {model}); {len(covered)} eIds already covered.")
 
