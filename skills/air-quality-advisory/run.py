@@ -14,7 +14,7 @@ import os
 from aos import driver, ctx
 
 CID = "ds:airawatdeveloper:skill/air-quality-advisory"
-VER = "0.2.0"
+VER = "0.2.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 _OPS = {">": lambda a, b: a > b, ">=": lambda a, b: a >= b, "<": lambda a, b: a < b,
@@ -107,6 +107,10 @@ def run():
         print(f"no approved governance.rule for {FACT_SCHEMA}.{METRIC} — nothing to apply."); return 0
 
     cells = [c.get("object") or c for c in ctx.facts(FACT_SCHEMA).list()]
+    # 0.2.1: evaluate the LATEST hour only — the store keeps every hour (a city is ~11k cells/hour), and averaging all of
+    # history (3.95M cells in Janaagraha) both mixed old readings into "now" and stamped an arbitrary hour on the result.
+    latest = max((str(c.get("observed_at") or "")[:13] for c in cells), default="")
+    cells = [c for c in cells if str(c.get("observed_at") or "")[:13] == latest] if latest else cells
     vals = [c.get(METRIC) for c in cells if isinstance(c.get(METRIC), (int, float))]
     if not vals:
         print(f"no {FACT_SCHEMA}.{METRIC} facts to evaluate — run the driver + interpolation first."); return 0
@@ -117,7 +121,7 @@ def run():
               "cells_over": sum(1 for v in vals if _match(v, r["operator"], r["value"]))} for r in rules]
     fired = [r for r in evald if r["fires"]]
     governing = max(fired, key=lambda r: r.get("priority", 0)) if fired else None
-    obs = cells[0].get("observed_at", "")
+    obs = max((c.get("observed_at") or "" for c in cells), default="")   # the evaluated hour, not an arbitrary row
 
     if not governing:
         print(f"{base}: PM2.5 mean {mean} µg/m³ over {n} cells — no rule threshold crossed. No recommendation."); return 0
@@ -137,7 +141,8 @@ def run():
 
     rid = f"ds:{T}:governance/recommendation/air-quality-{obs[:13] or 'latest'}"
     rec = {"schema": "governance.recommendation", "id": rid,
-           "title": f"{base}: {governing['stage']} air quality — {governing['binding']} action",
+           "title": (f"{base}: {governing['stage']} air quality — {governing['binding']} action" if governing.get("proposed_action")
+                     else f"{base}: {governing['stage']} air quality — for information (the rule specifies no action)"),
            "summary": narrative, "proposed_action": governing.get("proposed_action", ""),
            "rationale": (f"Deterministic evaluation of {len(rules)} approved governance.rule against {n} "
                          f"{FACT_SCHEMA} cells; governing rule '{governing.get('rule_id')}' fired "

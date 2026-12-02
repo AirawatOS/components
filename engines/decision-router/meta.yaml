@@ -6,7 +6,7 @@
 # Domain-agnostic: routes ANY recommendation, not just air quality. Idempotent (deterministic case/task ids).
 component_id: ds:airawatdeveloper:engine/decision-router
 kind: engine
-version: 0.5.0   # 0.5.0: tenant-generic — run tenant from the broker; DECIDER required + same-organisation; no kmc default
+version: 0.5.1   # 0.5.1: SOURCES (required) — route only recommendations produced by the configured components; MAX_ROUTE caps new tasks per run · 0.5.0: 0.5.0: tenant-generic — run tenant from the broker; DECIDER required + same-organisation; no kmc default
 provider: ds:airawatdeveloper:developer
 display_name: Decision Router (recommendation → inbox)
 entrypoint: run.py
@@ -14,7 +14,7 @@ confinement_min: L1
 # DECIDER: the role (or user) the decide-task is addressed to — set per install so each solution routes to
 # its own authority (e.g. role://<tenant>/urban.pollution-control-officer for Air Intelligence). Injected as
 # env at run. REQUIRED (0.5.0): an unset DECIDER fails the run with a clear message — never a default authority.
-config: [DECIDER]
+config: [DECIDER, SOURCES, MAX_ROUTE]
 reads: [governance.recommendation, platform.task]
 writes: [platform.case, platform.task, platform.inbox_item]
 scopes:

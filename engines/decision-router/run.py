@@ -17,6 +17,11 @@ import json, os, time, urllib.error, urllib.request
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ["RUN_TOKEN"]
 DECIDER = (os.environ.get("DECIDER") or "").strip()     # who must decide: role://<tenant>/<role> or user://<tenant>/<name>
+# 0.5.1: WHICH recommendations this install routes — the producers (component ids or their tails, comma-separated), e.g.
+# "skill/air-quality-advisory". REQUIRED: one organisation runs many solutions, and one decider must not receive another
+# solution's recommendations (a Janaagraha install would have sent hundreds of civic items to the pollution officer).
+SOURCES = [x.strip() for x in (os.environ.get("SOURCES") or "").split(",") if x.strip()]
+MAX_ROUTE = int(os.environ.get("MAX_ROUTE") or 20)       # 0.5.1: never flood an Inbox — at most this many new tasks per run
 CID = "ds:airawatdeveloper:engine/decision-router"
 
 
@@ -47,6 +52,10 @@ def main():
               f"to someone in the organisation the recommendation belongs to."); return 1
     recs = [r.get("object") or r for r in _call("/v1/query", {"scope": "governance.recommendation", "limit": 1000}).get("results", [])]
     recs = [r for r in recs if str(r.get("id", "")).startswith(f"ds:{WRITE_TENANT}:")]   # this organisation's own
+    if not SOURCES:
+        print("FAIL: no SOURCES set — set it in Settings → Components → Decision Router, e.g. skill/air-quality-advisory "
+              "(only recommendations produced by these components are routed to DECIDER)."); return 1
+    recs = [r for r in recs if any(src in str(r.get("produced_by") or "") for src in SOURCES)]
     # actionable = has a real proposed action (skip "No action required." advisories)
     recs = [r for r in recs if r.get("proposed_action") and not r["proposed_action"].lower().startswith("no action")]
     if not recs:
@@ -65,6 +74,8 @@ def main():
         inbox_id = f"ds:{WRITE_TENANT}:inbox_item/{base}"
         if task_id in existing_tasks:
             skipped += 1; continue                        # already routed — leave it alone
+        if routed >= MAX_ROUTE:
+            print(f"  stopping at MAX_ROUTE={MAX_ROUTE} new task(s) this run — the rest are routed on the next run"); break
         now = rec.get("created_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())   # never an empty timestamp
         ev = rec.get("evidence") or {}
         subjects = [rec["id"]] + ([ev.get("aoi")] if isinstance(ev, dict) and ev.get("aoi") else [])

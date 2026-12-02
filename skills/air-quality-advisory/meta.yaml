@@ -6,7 +6,7 @@
 # model is unavailable it falls back to a templated rationale, loudly.
 component_id: ds:airawatdeveloper:skill/air-quality-advisory
 kind: skill
-version: 0.2.0
+version: 0.2.1   # 0.2.1: evaluates the latest hour only (was all of history); an action-less rule yields an informational title, never a made-up action
 provider: ds:airawat:developer
 display_name: Air Quality Advisory
 entrypoint: run.py
