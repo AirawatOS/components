@@ -12,7 +12,7 @@ Idempotent — case/task/inbox ids derive from the recommendation id, so re-runs
 REQUIRED config (Components → Decision Router → Settings) and must belong to that organisation — no silent
 default to another organisation's officer; only that organisation's own recommendations are routed.
 """
-import json, os, urllib.request
+import json, os, time, urllib.error, urllib.request
 
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ["RUN_TOKEN"]
@@ -23,7 +23,10 @@ CID = "ds:airawatdeveloper:engine/decision-router"
 def _call(path, body):
     req = urllib.request.Request(API + path, data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", "X-Run-Token": TOKEN}, method="POST")
-    return json.loads(urllib.request.urlopen(req, timeout=30).read())
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=30).read())
+    except urllib.error.HTTPError as e:                 # say WHY the broker refused (schema, grant, tenant)
+        raise SystemExit(f"FAIL {path} {body.get('scope', '')}: {e.code} {e.read().decode()[:400]}")
 
 
 def _tenant():
@@ -62,7 +65,7 @@ def main():
         inbox_id = f"ds:{WRITE_TENANT}:inbox_item/{base}"
         if task_id in existing_tasks:
             skipped += 1; continue                        # already routed — leave it alone
-        now = rec.get("created_at") or ""
+        now = rec.get("created_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())   # never an empty timestamp
         ev = rec.get("evidence") or {}
         subjects = [rec["id"]] + ([ev.get("aoi")] if isinstance(ev, dict) and ev.get("aoi") else [])
 
@@ -78,7 +81,7 @@ def main():
         _call("/v1/write", {"scope": "platform.task", "id": task_id, "object": {
             "schema": "platform.task", "id": task_id, "case": case_id, "verb": "decide",
             "title": f"Decide: {rec.get('title', '')}", "subjects": subjects, "assignee": DECIDER,
-            "workflow_step": "decide", "decision_kind": "approve", "options": [rec["id"]],
+            "workflow_step": "decide", "decision_kind": "approve_reject", "options": [rec["id"]],   # the governed enum (was "approve" → 422)
             "actions": ["approve", "reject"], "status": "open", "created_at": now, "tenant": WRITE_TENANT},
             "valid_time": {"from": now}, "asserted_at": now})
 
