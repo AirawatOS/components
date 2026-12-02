@@ -7,14 +7,17 @@ platform.case, a platform.task (verb=decide, options=[the recommendation]), and 
 addressed to the deciding ROLE so it lands in that person's Inbox. The authority admits/rejects it
 downstream (decision-service → signed governance.decision, whose evidence_manifest is the receipt).
 Idempotent — case/task/inbox ids derive from the recommendation id, so re-runs don't duplicate.
+
+0.5.0: tenant-generic. The organisation is the RUN's (broker /v1/context), never a hardcoded city; DECIDER is
+REQUIRED config (Components → Decision Router → Settings) and must belong to that organisation — no silent
+default to another organisation's officer; only that organisation's own recommendations are routed.
 """
 import json, os, urllib.request
 
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ["RUN_TOKEN"]
-WRITE_TENANT = os.environ.get("WRITE_TENANT", "kmc")
-DECIDER = os.environ.get("DECIDER", "role://kmc/urban.disaster-officer")   # who must decide (a role or user)
-CID = "ds:airawat:engine/decision-router"
+DECIDER = (os.environ.get("DECIDER") or "").strip()     # who must decide: role://<tenant>/<role> or user://<tenant>/<name>
+CID = "ds:airawatdeveloper:engine/decision-router"
 
 
 def _call(path, body):
@@ -23,8 +26,24 @@ def _call(path, body):
     return json.loads(urllib.request.urlopen(req, timeout=30).read())
 
 
+def _tenant():
+    req = urllib.request.Request(API + "/v1/context", headers={"X-Run-Token": TOKEN})
+    return (json.loads(urllib.request.urlopen(req, timeout=15).read()).get("tenant")
+            or os.environ.get("WRITE_TENANT") or "").strip()
+
+
 def main():
+    WRITE_TENANT = _tenant()
+    if not WRITE_TENANT:
+        print("FAIL: no run tenant."); return 1
+    if not DECIDER:
+        print(f"FAIL: no DECIDER set — set it in Components → Decision Router → Settings, e.g. "
+              f"role://{WRITE_TENANT}/urban.pollution-control-officer (the role whose holders decide)."); return 1
+    if not (DECIDER.startswith(f"role://{WRITE_TENANT}/") or DECIDER.startswith(f"user://{WRITE_TENANT}/")):
+        print(f"FAIL: DECIDER {DECIDER} is not in this organisation ({WRITE_TENANT}) — a decision is routed only "
+              f"to someone in the organisation the recommendation belongs to."); return 1
     recs = [r.get("object") or r for r in _call("/v1/query", {"scope": "governance.recommendation", "limit": 1000}).get("results", [])]
+    recs = [r for r in recs if str(r.get("id", "")).startswith(f"ds:{WRITE_TENANT}:")]   # this organisation's own
     # actionable = has a real proposed action (skip "No action required." advisories)
     recs = [r for r in recs if r.get("proposed_action") and not r["proposed_action"].lower().startswith("no action")]
     if not recs:
