@@ -115,6 +115,14 @@ def _toc_like(rest):
     return bool(re.search(r"[^\d.]\s+\d{1,4}\s*$", rest)) and len(rest.split()) <= 16
 
 
+def _heading_start(rest):
+    """0.1.3: a no-dot opener starts a heading word — an upper-case letter, OR a letter from a script without
+    letter case (Arabic, Hebrew, Devanagari, CJK …), where `isupper()` is always False and every clause used to be
+    missed (the document fell back to character windows). Prose decimals ("2.5 m") still start lower-case/digits."""
+    c = rest[:1]
+    return c.isupper() or (c.isalpha() and not c.islower())
+
+
 def _openers(lines):
     """Detect the numbered-unit openers in document order, robust to PDF noise. Two conventions are handled
     by DETECTING which the document uses: some mark sections with a trailing dot ('1.5.1.'), others do not
@@ -136,7 +144,7 @@ def _openers(lines):
             continue
         # suppress prose decimals ("2.5 m", "1.33 ECS"): in a trailing-dot doc a real opener HAS the dot;
         # in a no-dot doc a real opener starts a Capitalised heading/word.
-        if (had_dot if trailing_dot else rest[:1].isupper()):
+        if (had_dot if trailing_dot else _heading_start(rest)):
             out.append((i, m.group(1)))
     return out
 

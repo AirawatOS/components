@@ -6,7 +6,7 @@
 # grants): governance.recommendation/rule, knowledge.document/chunk/embedding, risk.flood, demographics.population.
 component_id: ds:airawatdeveloper:engine/knowledge-engine
 kind: engine
-version: 0.1.1
+version: 0.1.2   # 0.1.2: sections of a retired, withdrawn or superseded document are never returned or cited
 provider: ds:airawat:developer
 display_name: Knowledge Engine
 entrypoint: run.py

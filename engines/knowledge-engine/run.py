@@ -76,6 +76,9 @@ def _flood_summary(ctx, rows):
             + (f" Est. resident population in high/severe-risk cells: ~{_ppl:,}." if _ppl else ""))
 
 
+RETIRED = ("retired", "withdrawn", "superseded")
+
+
 def _knowledge_hits(ctx, query, k):
     """Embed the query + cosine-rank the tenant's knowledge.embedding → [(chunk, doc)] hits (shared by both handlers)."""
     er = ctx["embed"]([query], "query")
@@ -85,11 +88,16 @@ def _knowledge_hits(ctx, query, k):
     docs = {d.get("doc_id"): d for d in _read(ctx, "knowledge.document", 500)}
     cos = lambda a, b: sum(x * y for x, y in zip(a, b))
     out = []
-    for score, e in sorted(((cos(qv, e["vector"]), e) for e in embs), key=lambda t: -t[0])[:k]:
+    for score, e in sorted(((cos(qv, e["vector"]), e) for e in embs), key=lambda t: -t[0]):
+        if len(out) >= k:
+            break
         ch = chunks.get(e["chunk_hash"])
         if not ch:
             continue
-        out.append((score, ch, docs.get(ch.get("doc_id"), {})))
+        doc = docs.get(ch.get("doc_id"), {})
+        if doc.get("status") in RETIRED:                    # 0.1.2: a retired/withdrawn document is never cited
+            continue
+        out.append((score, ch, doc))
     return model, out
 
 

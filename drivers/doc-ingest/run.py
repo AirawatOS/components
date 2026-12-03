@@ -13,6 +13,7 @@ official source) — with its title, issuer, class, legal force and an optional 
 Idempotent; every stage writes the request's status, counts and any error, so a restart resumes. Never fabricates
 text: a PDF with no extractable text (a scan) fails with that reason.
 """
+import hashlib
 import base64, io, json, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
@@ -150,6 +151,18 @@ def slug(s):
     return (re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")[:40]) or "document"
 
 
+def doc_slug(req):
+    """0.2.1: a document id from its title — but a title in a non-Latin script (Arabic …) has no Latin letters, and
+    gave "document" (or "2026-27") for every such document, so they overwrote each other. Then the request's own
+    unique id tail is used instead."""
+    s = slug(req.get("title"))
+    latin = re.sub(r"[^a-z]", "", (req.get("title") or "").lower())   # the title's own Latin letters, not slug()'s default
+    if len(latin) >= 3:
+        return s
+    tail = str(req.get("id") or "").rsplit("/", 1)[-1]
+    return slug(tail) if tail and slug(tail) != "document" else (s + "-" + hashlib.sha256((req.get("title") or "").encode("utf-8")).hexdigest()[:10]).strip("-")
+
+
 def stage_new(req):
     """pending → acquired: the original + the extracted text in the filestore, and the knowledge.document."""
     att = int(req.get("attempts") or 0) + 1
@@ -168,7 +181,7 @@ def stage_new(req):
         raise RuntimeError(why)
     lang = req.get("language") or ("ar" if arabic_share(text) >= 0.5 else None)
     text_id = put(text.encode("utf-8"))
-    doc_id = req.get("doc_id") or slug(req.get("title"))
+    doc_id = req.get("doc_id") or doc_slug(req)
     t = now()
     doc = {"schema": "knowledge.document", "id": "ds:%s:knowledge/document/%s" % (T, doc_id), "doc_id": doc_id,
            "title": req.get("title") or "Untitled document", "doc_class": req.get("doc_class") or "guideline",
@@ -187,7 +200,7 @@ def stage_new(req):
     write("knowledge.document", doc)
     write("knowledge.ingest_request", dict(req, status="acquired", attempts=att, doc_id=doc_id, doc_ref=doc["id"],
           counts={"pages": pages, "text_chars": len(text), "source_bytes": len(raw)}, updated_at=now(), error=None))
-    print("  ✓ %s: %s pages, %d characters → %s" % (req.get("title"), pages, len(text), doc["id"]), flush=True)
+    print("  ✓ %s: %s%d characters → %s" % (req.get("title"), ("%s pages, " % pages) if pages else "", len(text), doc["id"]), flush=True)
 
 
 def reconcile(reqs, docs, versions, chunks, embeds, rules):
