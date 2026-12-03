@@ -21,7 +21,10 @@ from datetime import datetime, timezone
 
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ["RUN_TOKEN"]
-T = os.environ.get("WRITE_TENANT", "kmc")
+T = os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or ""
+if not T:
+    raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT) — refusing to write")
+_MINE = lambda rows: [r for r in rows if str((r.get("object") or r).get("id", "")).startswith("ds:%s:" % T)]
 ONLY_DOC = os.environ.get("DOC_ID")                       # a specific doc_id, or all acquired/chunked docs
 SEGMENT_ENRICH = os.environ.get("SEGMENT_ENRICH", "0") == "1"   # opt-in LLM fallback for UNstructured docs
 SEGMENT_MODEL = os.environ.get("SEGMENT_MODEL", "claude-sonnet-5")
@@ -308,14 +311,14 @@ def main():
     import time as _t
     docs = []
     for attempt in range(6):
-        alld = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.document", "limit": 1000}).get("results", [])]
-        docs = [d for d in alld if d.get("doc_id") == ONLY_DOC] if ONLY_DOC else alld
+        alld = [r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.document", "limit": 1000}).get("results", []))]
+        docs = [d for d in alld if d.get("doc_id") == ONLY_DOC] if ONLY_DOC else [d for d in alld if not d.get("current_version")]   # scheduled: new / re-acquired only
         if docs or not ONLY_DOC:
             break
         _t.sleep(1.5)
     if not docs:
         print(f"no knowledge.document to chunk{f' for {ONLY_DOC!r}' if ONLY_DOC else ''}."); return 0
-    versions = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.version", "limit": 2000}).get("results", [])]
+    versions = [r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.version", "limit": 2000}).get("results", []))]
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     for doc in docs:
