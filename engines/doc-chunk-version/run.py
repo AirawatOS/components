@@ -21,9 +21,22 @@ from datetime import datetime, timezone
 
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ["RUN_TOKEN"]
-T = os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or ""
+T = (os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or "").strip()
+
+
+def _run_tenant():
+    """0.1.3: the run's organisation from the broker (/v1/context) when the environment does not name it (a Studio
+    sandbox Test) — never a default organisation."""
+    try:
+        req = urllib.request.Request(API + "/v1/context", headers={"X-Run-Token": TOKEN})
+        return (json.loads(urllib.request.urlopen(req, timeout=15).read() or b"{}").get("tenant") or "").strip()
+    except Exception:
+        return ""
+
+
+T = T or _run_tenant()
 if not T:
-    raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT) — refusing to write")
+    raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT, or the broker's /v1/context) — refusing to write")
 _MINE = lambda rows: [r for r in rows if str((r.get("object") or r).get("id", "")).startswith("ds:%s:" % T)]
 ONLY_DOC = os.environ.get("DOC_ID")                       # a specific doc_id, or all acquired/chunked docs
 SEGMENT_ENRICH = os.environ.get("SEGMENT_ENRICH", "0") == "1"   # opt-in LLM fallback for UNstructured docs
