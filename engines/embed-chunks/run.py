@@ -5,23 +5,22 @@ Confined. It batches the chunk texts through /v1/embed (the model is broker-side
 ships back so the stored vector records exactly what produced them), then writes one knowledge.embedding
 per chunk keyed by (chunk_hash, model). Idempotent: chunks already embedded with the current model are
 skipped. These vectors are the substrate for dense retrieval; brute-force cosine suffices at this scale.
-0.1.1: "embedded" means embedded by the CURRENT model (a probe asks the gateway which); sections that only have a vector
-from another model (a lexical fallback during an outage) are embedded again; a fallback vector is never stored.
 """
 import json, os, urllib.request
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ["RUN_TOKEN"]
-T = (os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or "").strip()   # 0.1.1: no default organisation
+T = (os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or "").strip()
 
 
 def _run_tenant():
-    """0.1.1: the run's organisation from the broker (/v1/context) when the environment does not name it (a Studio
-    sandbox Test) — never a default organisation (0.1.0 fell back to 'kmc')."""
+    """0.1.2: the run's organisation from the broker (/v1/context) when the environment does not name it (a Studio
+    sandbox Test) — never a default organisation."""
     try:
         req = urllib.request.Request(API + "/v1/context", headers={"X-Run-Token": TOKEN})
         return (json.loads(urllib.request.urlopen(req, timeout=15).read() or b"{}").get("tenant") or "").strip()
     except Exception:
         return ""
+_MINE = lambda rows: [r for r in rows if str((r.get("object") or r).get("id", "")).startswith("ds:%s:" % T)]
 
 def _call(path, body, timeout=60):
     # Retry transient broker/filestore errors (5xx / connection); 4xx raise immediately.
@@ -44,13 +43,13 @@ def main():
     global T
     T = T or _run_tenant()
     if not T:
-        print("FAIL: no run tenant (WRITE_TENANT / TENANT, or the broker's /v1/context)."); return 1
-    chunks = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.chunk", "limit": 20000}).get("results", [])]
+        print("FAIL: no run tenant (WRITE_TENANT / TENANT, or the broker's /v1/context) — refusing to write."); return 1
+    chunks = [r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.chunk", "limit": 20000}).get("results", []))]
     if not chunks:
         print("no knowledge.chunk to embed."); return 0
     have = {(e.get("chunk_hash"), e.get("model")) for e in
-            (r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.embedding", "limit": 50000}).get("results", []))}
-    # 0.1.1: what counts as "embedded" is an embedding from the CURRENT model. A one-text probe asks the gateway which
+            (r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.embedding", "limit": 50000}).get("results", [])))}
+    # 0.1.2: what counts as "embedded" is an embedding from the CURRENT model. A one-text probe asks the gateway which
     # model that is; any section without a vector from it (e.g. one embedded by a lexical fallback during an outage) is
     # embedded again, so nothing stays invisible to search. A fallback model is never stored.
     probe = _call("/v1/embed", {"texts": ["probe"], "kind": "doc"}, timeout=120)
@@ -72,7 +71,7 @@ def main():
         batch = todo[i:i + BATCH]
         res = _call("/v1/embed", {"texts": [c["text"] for c in batch], "kind": "doc"}, timeout=120)
         model, dim, vecs = res["model"], res["dim"], res["vectors"]
-        if model != current:                                 # 0.1.1: the model changed mid-run (or a fallback answered)
+        if model != current:                                 # 0.1.2: the model changed mid-run (or a fallback answered)
             print(f"FAIL: the gateway answered with '{model}' instead of '{current}' — stopping; retry later.")
             return 1
         for c, vec in zip(batch, vecs):

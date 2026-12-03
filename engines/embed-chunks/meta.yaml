@@ -3,9 +3,9 @@
 # behind the broker, metered; the engine never holds it), writing a knowledge.embedding keyed by
 # (chunk_hash, model). Idempotent + model-honest. These vectors power dense/semantic retrieval (S4b);
 # a vector DB is only a scale optimization — brute-force cosine over the tenant's vectors suffices here.
-component_id: ds:airawat:engine/embed-chunks
+component_id: ds:airawatdeveloper:engine/embed-chunks
 kind: engine
-version: 0.1.1   # 0.1.1: the run tenant from the broker when not set (0.1.0 defaulted to kmc); re-embeds sections that only have a vector from another model (fallback during an outage) and never stores a fallback vector
+version: 0.1.2   # 0.1.2: the run tenant from the broker when not set (a Studio sandbox Test); re-embeds sections that only have a vector from another model (fallback during an outage) and never stores a fallback vector · 0.1.1: runs for any tenant (no kmc fallback); embeds only its tenant's chunks
 provider: ds:airawat:developer
 display_name: Language Embedding Engine
 entrypoint: run.py
