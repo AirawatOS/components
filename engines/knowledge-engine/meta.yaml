@@ -3,10 +3,10 @@
 # cited knowledge + the tenant's own live domain data) and prompts the model; knowledge-retrieve is embed+cosine
 # semantic search over the tenant's knowledge.embedding → verifiable citations. Reads AS THE USER (tenant-scoped),
 # reasons via host-held ctx capabilities (embed + model gateway). Reads (dynamic, user-scoped, not declared as
-# grants): governance.recommendation/rule, knowledge.document/chunk/embedding, risk.flood, demographics.population.
+# grants): governance.recommendation/rule, knowledge.document/version/chunk/embedding, risk.flood, demographics.population.
 component_id: ds:airawatdeveloper:engine/knowledge-engine
 kind: engine
-version: 0.1.2   # 0.1.2: sections of a retired, withdrawn or superseded document are never returned or cited
+version: 0.1.3   # 0.1.3: only sections of a document's current version are cited (sectioning again no longer leaves old sections citable) · 0.1.2: sections of a retired, withdrawn or superseded document are never returned or cited
 provider: ds:airawat:developer
 display_name: Knowledge Engine
 entrypoint: run.py
