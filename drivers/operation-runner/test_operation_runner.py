@@ -20,6 +20,9 @@ threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", SP), sim.H).serve_fore
 STORE, MODE = {}, {"lose_answer": 0, "fault": None, "fault_times": 0}
 class Broker(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
+    def do_GET(self):
+        if self.path == "/v1/context":
+            return self._send(200, {"tenant": "uni"})
     def _send(self, code, b):
         d = json.dumps(b).encode(); self.send_response(code); self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d)
     def do_POST(self):
@@ -51,12 +54,26 @@ class Broker(BaseHTTPRequestHandler):
 threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", BP), Broker).serve_forever, daemon=True).start()
 os.environ.update({"AIRAWAT_API": "http://127.0.0.1:%d" % BP, "RUN_TOKEN": "t", "MAX_ATTEMPTS": "4"})
 sys.path.insert(0, HERE); import run  # noqa
+F = lambda n: {"name": n}
+for name, req_f, params in (("education.record_attendance", ["section_id", "session_date", "student_id", "present"], []),
+                            ("education.update_student_status", ["status"], ["student_id"]),
+                            ("education.request_grade_change", ["student_id", "section_id", "requested_mark", "reason"], [])):
+    cid = "ds:airawat:integration/operation/" + name
+    STORE[cid] = {"schema": "integration.operation", "id": cid, "name": name, "verb": "registry.write", "subject": "x",
+                  "required_fields": [F(f) for f in req_f], "params": params, "status": "active"}
+def bind(op, sysop, comp=run.COMPONENT, system="sis"):
+    bid = "ds:uni:integration/binding/" + op
+    STORE[bid] = {"schema": "integration.binding", "id": bid, "operation": op, "system": system, "component": comp,
+                  "system_operation": sysop, "status": "active"}
+bind("education.record_attendance", "RecordAttendance")
+bind("education.update_student_status", "UpdateStudentStatus")
 run.time.sleep = lambda s: None
 DB = sim.SYSTEMS["sis"].db
 N = [0]
 def ask(op, params=None, body=None, **extra):
     N[0] += 1; rid = "ds:uni:integration/operation_request/r%03d" % N[0]
-    STORE[rid] = dict({"schema": "integration.operation_request", "id": rid, "system": "sis", "operation": op, "params": params or {},
+    sysname = extra.pop("system", "sis")
+    STORE[rid] = dict({"schema": "integration.operation_request", "id": rid, "system": sysname, "operation": op, "params": params or {},
                        "body": body or {}, "status": "pending", "requested_at": "2026-12-04T00:00:%02dZ" % N[0]}, **extra)
     return rid
 
@@ -111,6 +128,37 @@ class Runner(unittest.TestCase):
         x = ask("RecordAttendance", body={"section_id": "SEC-001"})
         run.main()
         self.assertEqual(STORE[x]["status"], "rejected"); self.assertIn("invalid", STORE[x]["reason"])
+
+    def test_7_catalogue_operation_uses_the_binding(self):
+        n = len(DB["attendance_mark"])
+        a = ask("education.record_attendance", body={"section_id": "SEC-007", "session_date": "2026-12-04", "student_id": "DU260007", "present": True}, system=None)
+        st = ask("education.update_student_status", params={"student_id": "DU260008"}, body={"status": "withdrawn"}, system=None)
+        run.main()
+        self.assertEqual((STORE[a]["status"], STORE[a]["system"], STORE[a]["binding"]), ("done", "sis", "ds:uni:integration/binding/education.record_attendance"))
+        self.assertEqual(len(DB["attendance_mark"]), n + 1)
+        self.assertEqual(STORE[st]["status"], "done")
+        self.assertEqual(next(x for x in DB["student"] if x["student_id"] == "DU260008")["status"], "withdrawn")
+
+    def test_8_unbound_or_incomplete_catalogue_request_is_rejected(self):
+        g = ask("education.request_grade_change", body={"student_id": "DU260009", "section_id": "SEC-009", "requested_mark": 80, "reason": "x"}, system=None)
+        m = ask("education.record_attendance", body={"section_id": "SEC-009", "session_date": "2026-12-04", "student_id": "DU260009"}, system=None)
+        p = ask("education.update_student_status", body={"status": "active"}, system=None)
+        run.main()
+        self.assertEqual(STORE[g]["status"], "rejected"); self.assertIn("has not connected education.request_grade_change", STORE[g]["reason"])
+        self.assertEqual(STORE[m]["status"], "rejected"); self.assertIn("missing present", STORE[m]["reason"])
+        self.assertEqual(STORE[p]["status"], "rejected"); self.assertIn("missing student_id", STORE[p]["reason"])
+
+    def test_9_not_ours_or_shadowed_is_left_alone(self):
+        sid = "ds:uni:integration/operation/education.delete_student"      # an organisation cannot add to the catalogue
+        STORE[sid] = {"schema": "integration.operation", "id": sid, "name": "education.delete_student", "verb": "registry.retract", "subject": "x", "status": "active"}
+        bind("education.delete_student", "UpdateStudentStatus")
+        x = ask("education.delete_student", params={"student_id": "DU260010"}, body={"status": "withdrawn"}, system=None)
+        bind("education.request_grade_change", "RequestGradeChange", comp="ds:other:driver/other-runner")   # bound to another runner
+        y = ask("education.request_grade_change", body={"student_id": "DU260011", "section_id": "SEC-011", "requested_mark": 80, "reason": "x"}, system=None)
+        run.main()
+        self.assertEqual((STORE[x]["status"], STORE[y]["status"]), ("pending", "pending"))
+        self.assertEqual(next(s for s in DB["student"] if s["student_id"] == "DU260010")["status"], "active")
+        del STORE[x], STORE[y]; del STORE["ds:uni:integration/binding/education.request_grade_change"]
 
 
 if __name__ == "__main__":

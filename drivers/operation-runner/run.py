@@ -4,6 +4,9 @@
 Config:  MAPPING (built-in operations by system, default sis) or MAPPING_JSON (an organisation's own, same shape) ·
          SOURCE_URL (overrides the mapping's) · MAX_PER_RUN (default 50) · MAX_ATTEMPTS (default 5, across runs).
          Secret: SOURCE_API_KEY (the broker injects it; never seen here).
+0.2.0 (ADR-0161 S4): a request names EITHER a catalogue operation (education.record_attendance — the platform's
+integration.operation; the organisation's integration.binding picks the system + system operation, and the
+catalogue's required fields are checked first) OR a system operation directly (system sis, RecordAttendance).
 Per request: pending → sent → done | rejected | failed. The Idempotency-Key is the request's own key (default: its id),
 so resending a request — after a timeout, a crash between send and record, or a later run — is always safe."""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
@@ -12,6 +15,8 @@ API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ.get("RUN_TOKEN", "")
 INJECT = {"name": "SOURCE_API_KEY", "as": "header", "header": "Authorization", "prefix": "Bearer "}
 TEMPORARY = {429, 502, 503, 504}
+COMPONENT = "ds:airawatdeveloper:driver/operation-runner"
+PLATFORM = "ds:airawat:"                       # the catalogue is the platform steward's; an organisation cannot shadow it
 
 # Built-in operations. Per operation: method, path (with {param} placeholders), what it changes, how many tries in one
 # run. Per system: what each refusal means (status → plain reason); anything not listed is a failure.
@@ -70,24 +75,60 @@ def _save(req, **changes):
     _call("/v1/write", {"scope": "integration.operation_request", "id": req["id"], "object": req, "asserted_at": req["updated_at"]})
 
 
-def pending(system):
+def _all(scope, flt=None):
     out, cursor = [], None
+    while True:
+        r = _call("/v1/query", {"scope": scope, "limit": 200, **({"filter": flt} if flt else {}), **({"cursor": cursor} if cursor else {})})
+        out += [x.get("object") or x for x in (r.get("results") or [])]
+        cursor = r.get("next_cursor")
+        if not cursor:
+            return out
+
+
+def catalogue():
+    """The platform's operation catalogue (only the platform steward's entries count)."""
+    return {o["name"]: o for o in _all("integration.operation")
+            if str(o.get("id", "")).startswith(PLATFORM) and o.get("name") and o.get("status", "active") == "active"}
+
+
+def bindings(tenant):
+    """This organisation's active bindings: operation → binding (only its own records count)."""
+    return {b["operation"]: b for b in _all("integration.binding")
+            if str(b.get("id", "")).startswith("ds:%s:" % tenant) and b.get("operation") and b.get("status", "active") == "active"}
+
+
+def pending(system=None):
+    out = []
     for status in ("pending", "sent"):            # "sent" = a previous run stopped between sending and recording
-        cursor = None
-        while True:
-            r = _call("/v1/query", {"scope": "integration.operation_request", "filter": {"status": status, "system": system},
-                                    "limit": 200, **({"cursor": cursor} if cursor else {})})
-            out += [x.get("object") or x for x in (r.get("results") or [])]
-            cursor = r.get("next_cursor")
-            if not cursor:
-                break
+        out += _all("integration.operation_request", {"status": status, **({"system": system} if system else {})})
     return sorted(out, key=lambda o: (o.get("requested_at") or "", o.get("id") or ""))
 
 
-def run_one(req, m, base, max_attempts):
-    op = m["operations"].get(req.get("operation") or "")
+def route(req, m, cat, binds):
+    """Which system operation performs this request — (system operation name, binding id) — or a rejection reason,
+    or None when the request belongs to another system / runner."""
+    name = req.get("operation") or ""
+    if name in cat:                                            # a catalogue operation (S4)
+        b = binds.get(name)
+        if not b:
+            return "reject", "this organisation has not connected %s to a system" % name
+        if (b.get("component") and b["component"] != COMPONENT) or b.get("system") != m["system"]:
+            return None                                        # bound to another system or runner — not ours
+        c = cat[name]; body = req.get("body") or {}; params = req.get("params") or {}
+        miss = [f["name"] for f in c.get("required_fields") or [] if body.get(f["name"]) in (None, "")]
+        miss += [p for p in c.get("params") or [] if params.get(p) in (None, "")]
+        if miss:
+            return "reject", "missing " + ", ".join(miss) + " (required by %s)" % name
+        return b.get("system_operation") or "", b.get("id")
+    if req.get("system") == m["system"]:                       # a system operation named directly (S3)
+        return name, None
+    return None
+
+
+def run_one(req, m, base, max_attempts, sysop=None):
+    op = m["operations"].get(sysop if sysop is not None else (req.get("operation") or ""))
     if not op:
-        _save(req, status="rejected", reason=f"unknown operation {req.get('operation')!r} for {m['system']}",
+        _save(req, status="rejected", reason=f"unknown operation {(sysop or req.get('operation'))!r} for {m['system']}",
               completed_at=_now()); return "rejected"
     try:
         path = op["path"].format(**{k: urllib.parse.quote(str(v), safe="") for k, v in (req.get("params") or {}).items()})
@@ -133,12 +174,25 @@ def main():
         m = MAPPINGS[name]
     base = (os.environ.get("SOURCE_URL") or m["source_url"]).rstrip("/")
     cap = int(os.environ.get("MAX_PER_RUN") or 50); max_attempts = int(os.environ.get("MAX_ATTEMPTS") or 5)
-    todo = pending(m["system"])[:cap]
-    print(f"operation-runner: {m['system']} — {len(todo)} request(s) to send", flush=True)
+    tenant = os.environ.get("TENANT") or (_call("/v1/context") or {}).get("tenant") or ""
+    cat, binds = catalogue(), bindings(tenant)
+    todo = []
+    for req in pending():
+        r = route(req, m, cat, binds)
+        if r is not None:
+            todo.append((req, r))
+    todo = todo[:cap]
+    print(f"operation-runner: {m['system']} — {len(todo)} request(s) to send · catalogue {len(cat)} operation(s), "
+          f"{len([b for b in binds.values() if b.get('system') == m['system']])} bound to {m['system']}", flush=True)
     counts = {}
-    for req in todo:
+    for req, r in todo:
         try:
-            out = run_one(req, m, base, max_attempts)
+            if r[0] == "reject":
+                _save(req, status="rejected", reason=r[1], completed_at=_now()); out = "rejected"
+            else:
+                if r[1]:
+                    req["system"], req["binding"] = m["system"], r[1]
+                out = run_one(req, m, base, max_attempts, sysop=r[0])
         except Exception as e:                         # never lose the queue: the request stays for the next run
             print(f"  {req.get('id')}: stopped ({type(e).__name__}: {str(e)[:120]}); it stays queued", flush=True)
             out = "error"

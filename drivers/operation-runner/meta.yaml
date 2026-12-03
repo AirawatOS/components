@@ -6,14 +6,17 @@
 # It retries only temporary failures (busy, timeout), up to the operation's limit; a refusal by the system ("not
 # allowed in the current state", "invalid") is recorded as rejected with the reason and never retried. WHICH
 # operations exist and HOW they map to the system is configuration (built in, or the organisation's MAPPING_JSON).
+# 0.2.0 (ADR-0161 S4): a request may name a business operation from the platform's catalogue (e.g.
+# education.record_attendance) with no system; the organisation's integration.binding says which system and which
+# system operation perform it, and the catalogue's required fields are checked before anything is sent.
 component_id: ds:airawatdeveloper:driver/operation-runner
 kind: driver
-version: 0.1.0
+version: 0.2.0   # 0.2.0: a request may name a catalogue operation (ADR-0161 S4); the organisation's binding picks the system
 provider: ds:airawat:developer
 display_name: Operation Runner (requests → system of record)
 entrypoint: run.py
 confinement_min: L1
-reads: [integration.operation_request]
+reads: [integration.operation_request, integration.operation, integration.binding]
 writes: [integration.operation_request]
 egress:                               # the simulated systems service (ADR-0161; staging/development only)
   - { host: sim-systems, rate_per_min: 120, user_agent: "AirawatOS/operation-runner", writes: true }
@@ -21,4 +24,6 @@ secrets: [SOURCE_API_KEY]             # set at install; injected by the broker a
 config: [MAPPING, MAPPING_JSON, SOURCE_URL, MAX_PER_RUN, MAX_ATTEMPTS]
 scopes:
   - { verb: read,  scope: integration.operation_request }
+  - { verb: read,  scope: integration.operation }
+  - { verb: read,  scope: integration.binding }
   - { verb: write, scope: integration.operation_request }
