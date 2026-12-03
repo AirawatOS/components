@@ -39,6 +39,18 @@ def _call(path, body, timeout=60):
                 _t.sleep(1.5 * (_a + 1)); continue
             raise
 
+def _text_from_store(chash):
+    """0.1.3: a section's text from the content-addressed file store (doc-chunk-version stores it under its hash)."""
+    if not chash:
+        return ""
+    try:
+        import base64 as _b64
+        got = _call("/v1/file/get", {"id": chash}, timeout=60)
+        return _b64.b64decode(got.get("content_b64") or "").decode("utf-8", "replace").strip()
+    except Exception:
+        return ""
+
+
 def main():
     global T
     T = T or _run_tenant()
@@ -63,18 +75,48 @@ def main():
         print(f"all {len(chunks)} chunk(s) already embedded with '{current}'."); return 0
     if stale:
         print(f"re-embedding {stale} chunk(s) that only had a vector from another model (not searchable with '{current}').")
+    # 0.1.3: a section record without its text (older sectioning kept the text only in the file store, under the
+    # section's hash) is read back from there; one that still has no text is skipped and reported — a missing text
+    # made the model refuse the whole batch, and the run stopped, so no section of the organisation was embedded.
+    no_text = []
+    for c in todo:
+        if not isinstance(c.get("text"), str) or not c["text"].strip():
+            c["text"] = _text_from_store(c.get("chunk_hash"))
+            if not c["text"]:
+                no_text.append(c.get("chunk_hash"))
+    if no_text:
+        print(f"skipping {len(no_text)} section(s) with no text in the record or the file store: "
+              + ", ".join(str(h)[:22] for h in no_text[:5]) + (" …" if len(no_text) > 5 else ""))
+        todo = [c for c in todo if c.get("chunk_hash") not in set(no_text)]
+        if not todo:
+            return 0
     # Embed in SMALL BATCHES — a single /v1/embed call with hundreds of chunks overwhelms the gateway (a large
     # document has 500+ chunks). Batching keeps each request small and lets a big doc embed reliably.
     BATCH = int(os.environ.get("EMBED_BATCH", "32"))
     model = dim = None; n = 0
     for i in range(0, len(todo), BATCH):
         batch = todo[i:i + BATCH]
-        res = _call("/v1/embed", {"texts": [c["text"] for c in batch], "kind": "doc"}, timeout=120)
-        model, dim, vecs = res["model"], res["dim"], res["vectors"]
+        try:
+            res = _call("/v1/embed", {"texts": [c["text"] for c in batch], "kind": "doc"}, timeout=120)
+            pairs = list(zip(batch, res["vectors"]))
+        except urllib.error.HTTPError as e:
+            # 0.1.3: the batch was refused — embed its sections one at a time so one bad section cannot block the rest
+            print(f"  batch refused ({e.code}) — embedding its {len(batch)} section(s) one at a time", flush=True)
+            pairs = []; res = {"model": current, "dim": dim}
+            for c in batch:
+                try:
+                    r1 = _call("/v1/embed", {"texts": [c["text"]], "kind": "doc"}, timeout=120)
+                    if r1.get("model") != current:
+                        print(f"FAIL: the gateway answered with '{r1.get('model')}' instead of '{current}' — stopping; retry later.")
+                        return 1
+                    res["dim"] = r1["dim"]; pairs.append((c, r1["vectors"][0]))
+                except urllib.error.HTTPError as e1:
+                    print(f"  skipped section {str(c.get('chunk_hash'))[:22]} ({len(c['text'])} chars): refused ({e1.code})")
+        model, dim = res["model"], res["dim"]
         if model != current:                                 # 0.1.2: the model changed mid-run (or a fallback answered)
             print(f"FAIL: the gateway answered with '{model}' instead of '{current}' — stopping; retry later.")
             return 1
-        for c, vec in zip(batch, vecs):
+        for c, vec in pairs:
             if (c["chunk_hash"], model) in have:
                 continue
             eid = f"ds:{T}:knowledge/embedding/{c['chunk_hash'].split(':')[1][:16]}-{model}"
