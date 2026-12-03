@@ -219,9 +219,21 @@ def reconcile(reqs, docs, versions, chunks, embeds, rules):
             print("  · %s: %s → %s %s" % (r.get("title"), r["status"], st, counts), flush=True)
 
 
+def run_tenant():
+    """0.2.0: the run's organisation — the environment when the scheduler sets it, else the broker (/v1/context), so a
+    Studio sandbox Test works too. Never a default organisation."""
+    try:
+        req = urllib.request.Request(API + "/v1/context", headers={"X-Run-Token": TOKEN})
+        return (json.loads(urllib.request.urlopen(req, timeout=15).read() or b"{}").get("tenant") or "").strip()
+    except Exception:
+        return ""
+
+
 def main():
+    global T
+    T = T or run_tenant()
     if not T:
-        raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT)")
+        raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT, or the broker's /v1/context)")
     reqs = mine("knowledge.ingest_request")
     new = [r for r in reqs if r.get("status") == "pending"
            or (r.get("status") == "failed" and int(r.get("attempts") or 0) < MAX_ATTEMPTS and not r.get("doc_ref"))]
