@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """record-sync driver (ADR-0161 S2): copy an enterprise system's rows into governed records, by a mapping file.
 
-Config:  MAPPING (name of mappings/<name>.json, default sis) · SOURCE_URL (overrides the mapping's) ·
+Config:  MAPPING (a built-in mapping by name, default sis) or MAPPING_JSON (an organisation's own mapping, same shape)
+         · SOURCE_URL (overrides the mapping's) ·
          MAX_WRITES_PER_RUN (default 5000).  Secret: SOURCE_API_KEY (the broker injects it; never seen here).
 Every source call goes through the broker (/v1/fetch: declared egress, rate limit, audit). A record is written only
 when its source row's digest changed, so a quiet run writes nothing. Never deletes: a row gone from the source is
@@ -10,10 +11,156 @@ import hashlib, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ.get("RUN_TOKEN", "")
-HERE = os.path.dirname(os.path.abspath(__file__))
 INJECT = {"name": "SOURCE_API_KEY", "as": "header", "header": "Authorization", "prefix": "Bearer "}
 NOW = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 PAGE = 200
+
+# Built-in mappings (Studio components are meta.yaml + run.py). An organisation can supply its own with MAPPING_JSON.
+#   lookups: tables read once and joined by key · entities: list endpoint → governed type, id template, field rules
+#   field rule: "src" | {"names": {locale: src}} | {"from": src, "map": {...}} | {"from": src, "via": lookup, "take": f, "then": {...}}
+MAPPINGS = {
+    "sis": {
+        "system": "sis",
+        "source_url": "http://sim-systems:8120/sis",
+        "lookups": {
+            "programme": {
+                "path": "/programmes",
+                "key": "programme_id"
+            },
+            "course": {
+                "path": "/courses",
+                "key": "course_id"
+            },
+            "section": {
+                "path": "/sections",
+                "key": "section_id"
+            }
+        },
+        "entities": [
+            {
+                "path": "/students",
+                "schema": "education.student",
+                "key": "student_id",
+                "id": "education/student/{student_id}",
+                "fields": {
+                    "student_id": "student_id",
+                    "name": "name_en",
+                    "names": {
+                        "names": {
+                            "en": "name_en",
+                            "ar": "name_ar"
+                        }
+                    },
+                    "gender": "gender",
+                    "programme_id": "programme_id",
+                    "programme": {
+                        "from": "programme_id",
+                        "via": "programme",
+                        "take": "name"
+                    },
+                    "faculty": {
+                        "from": "programme_id",
+                        "via": "programme",
+                        "take": "faculty"
+                    },
+                    "level": {
+                        "from": "programme_id",
+                        "via": "programme",
+                        "take": "level"
+                    },
+                    "year": "year",
+                    "status": "status",
+                    "gpa": "gpa",
+                    "admitted": "admitted"
+                }
+            },
+            {
+                "path": "/enrolments",
+                "schema": "education.enrolment",
+                "key": "enrolment_id",
+                "id": "education/enrolment/{enrolment_id}",
+                "fields": {
+                    "enrolment_id": "enrolment_id",
+                    "student_id": "student_id",
+                    "section_id": "section_id",
+                    "term": "term",
+                    "state": "state",
+                    "course_id": {
+                        "from": "section_id",
+                        "via": "section",
+                        "take": "course_id"
+                    },
+                    "course": {
+                        "from": "section_id",
+                        "via": "section",
+                        "take": "course_id",
+                        "then": {
+                            "via": "course",
+                            "take": "title"
+                        }
+                    }
+                }
+            },
+            {
+                "path": "/attendance",
+                "schema": "education.attendance",
+                "key": "attendance_id",
+                "id": "education/attendance/{attendance_id}",
+                "fields": {
+                    "attendance_id": "attendance_id",
+                    "student_id": "student_id",
+                    "section_id": "section_id",
+                    "term": {
+                        "from": "section_id",
+                        "via": "section",
+                        "take": "term"
+                    },
+                    "sessions_held": "sessions_held",
+                    "sessions_attended": "sessions_attended",
+                    "attendance_pct": "attendance_pct",
+                    "status": "status"
+                }
+            },
+            {
+                "path": "/grades",
+                "schema": "education.grade",
+                "key": "grade_id",
+                "id": "education/grade/{grade_id}",
+                "fields": {
+                    "grade_id": "grade_id",
+                    "student_id": "student_id",
+                    "section_id": "section_id",
+                    "term": {
+                        "from": "section_id",
+                        "via": "section",
+                        "take": "term"
+                    },
+                    "mark": "mark",
+                    "letter": "letter",
+                    "published": "published"
+                }
+            },
+            {
+                "path": "/standings",
+                "schema": "education.academic_standing",
+                "key": "student_id",
+                "id": "education/academic_standing/{student_id}",
+                "fields": {
+                    "student_id": "student_id",
+                    "cumulative_gpa": "cumulative_gpa",
+                    "standing": "standing",
+                    "merit_scholarship_eligible": {
+                        "from": "merit_scholarship_eligible",
+                        "map": {
+                            "yes": True,
+                            "no": False
+                        }
+                    }
+                }
+            }
+        ]
+    },
+}
 
 
 def _call(path, body=None):
@@ -90,11 +237,13 @@ def existing_digests(scope):
 
 
 def main():
-    name = os.environ.get("MAPPING") or "sis"
-    if not name.replace("-", "").replace("_", "").isalnum():
-        print(f"FAIL: bad MAPPING {name!r}"); return 2
-    with open(os.path.join(HERE, "mappings", name + ".json"), encoding="utf-8") as fh:
-        m = json.load(fh)
+    if os.environ.get("MAPPING_JSON"):
+        m = json.loads(os.environ["MAPPING_JSON"])
+    else:
+        name = os.environ.get("MAPPING") or "sis"
+        if name not in MAPPINGS:
+            print(f"FAIL: no built-in mapping {name!r} (have {sorted(MAPPINGS)}); or set MAPPING_JSON"); return 2
+        m = MAPPINGS[name]
     base = (os.environ.get("SOURCE_URL") or m["source_url"]).rstrip("/")
     cap = int(os.environ.get("MAX_WRITES_PER_RUN") or 5000)
     tenant = os.environ.get("TENANT") or (_call("/v1/context") or {}).get("tenant")

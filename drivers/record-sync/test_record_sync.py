@@ -82,6 +82,20 @@ class Sync(unittest.TestCase):
         run.time.sleep = lambda s: None
         self.assertEqual(run.main(), 0)
 
+    def test_5_organisation_mapping(self):
+        os.environ["MAPPING_JSON"] = json.dumps({"system": "sis", "source_url": "http://sim-systems:8120/sis", "lookups": {},
+            "entities": [{"path": "/standings", "schema": "education.academic_standing", "key": "student_id",
+                          "id": "education/academic_standing/{student_id}", "fields": {"student_id": "student_id", "standing": "standing"}}]})
+        try:
+            self.assertEqual(run.main(), 0)
+        finally:
+            del os.environ["MAPPING_JSON"]
+        os.environ["MAPPING"] = "nope"
+        try:
+            self.assertEqual(run.main(), 2)
+        finally:
+            del os.environ["MAPPING"]
+
     def test_4_key_goes_through_the_broker_only(self):
         with open(os.path.join(HERE, "run.py")) as fh:
             src = fh.read()

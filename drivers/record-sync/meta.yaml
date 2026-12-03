@@ -1,8 +1,8 @@
 # A DRIVER (kind=driver) — RECORD SYNC from an enterprise system of record (ADR-0161 S2). On its schedule it pages
 # through the system's list endpoints (through the broker's governed egress; the system's API key is injected by
 # the broker from Vault and never reaches this driver) and writes each row as a governed record in the installing
-# organisation. WHAT to read and HOW to map it is configuration — a mapping file per system (mappings/<name>.json:
-# lookups, entities, field rules) — so the next system is a new mapping, not new code. A record is rewritten only
+# organisation. WHAT to read and HOW to map it is configuration — a mapping per system (built in, or the
+# organisation's own MAPPING_JSON: lookups, entities, field rules) — so the next system is a new mapping, not new code. A record is rewritten only
 # when its source row changed (source_digest), so a run with nothing new writes nothing. Reads only from the source.
 component_id: ds:airawatdeveloper:driver/record-sync
 kind: driver
@@ -16,7 +16,7 @@ writes: [education.student, education.enrolment, education.attendance, education
 egress:                               # the simulated systems service (ADR-0161; staging/development only)
   - { host: sim-systems, rate_per_min: 120, user_agent: "AirawatOS/record-sync" }
 secrets: [SOURCE_API_KEY]             # set at install; injected by the broker as `Authorization: Bearer …`
-config: [MAPPING, SOURCE_URL, MAX_WRITES_PER_RUN]
+config: [MAPPING, MAPPING_JSON, SOURCE_URL, MAX_WRITES_PER_RUN]
 scopes:
   - { verb: read,  scope: education.student }
   - { verb: read,  scope: education.enrolment }
