@@ -5,7 +5,7 @@
 # a vector DB is only a scale optimization — brute-force cosine over the tenant's vectors suffices here.
 component_id: ds:airawat:engine/embed-chunks
 kind: engine
-version: 0.1.0
+version: 0.1.1   # 0.1.1: re-embeds sections that only have a vector from another model (fallback during an outage) and never stores a fallback vector
 provider: ds:airawat:developer
 display_name: Language Embedding Engine
 entrypoint: run.py

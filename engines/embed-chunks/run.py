@@ -5,6 +5,8 @@ Confined. It batches the chunk texts through /v1/embed (the model is broker-side
 ships back so the stored vector records exactly what produced them), then writes one knowledge.embedding
 per chunk keyed by (chunk_hash, model). Idempotent: chunks already embedded with the current model are
 skipped. These vectors are the substrate for dense retrieval; brute-force cosine suffices at this scale.
+0.1.1: "embedded" means embedded by the CURRENT model (a probe asks the gateway which); sections that only have a vector
+from another model (a lexical fallback during an outage) are embedded again; a fallback vector is never stored.
 """
 import json, os, urllib.request
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
@@ -34,10 +36,20 @@ def main():
         print("no knowledge.chunk to embed."); return 0
     have = {(e.get("chunk_hash"), e.get("model")) for e in
             (r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.embedding", "limit": 50000}).get("results", []))}
-    have_hashes = {h for (h, _m) in have}
-    todo = [c for c in chunks if c.get("chunk_hash") not in have_hashes]      # only embed what isn't embedded yet
+    # 0.1.1: what counts as "embedded" is an embedding from the CURRENT model. A one-text probe asks the gateway which
+    # model that is; any section without a vector from it (e.g. one embedded by a lexical fallback during an outage) is
+    # embedded again, so nothing stays invisible to search. A fallback model is never stored.
+    probe = _call("/v1/embed", {"texts": ["probe"], "kind": "doc"}, timeout=120)
+    current = probe.get("model") or ""
+    if not current or current.startswith("bow-hash"):
+        print(f"FAIL: the embedding model is unavailable (got '{current or 'nothing'}') — not writing fallback vectors; retry later.")
+        return 1
+    todo = [c for c in chunks if (c.get("chunk_hash"), current) not in have]   # missing a vector from the current model
+    stale = sum(1 for c in todo if any(h == c.get("chunk_hash") for (h, _m) in have))
     if not todo:
-        print(f"all {len(chunks)} chunk(s) already embedded."); return 0
+        print(f"all {len(chunks)} chunk(s) already embedded with '{current}'."); return 0
+    if stale:
+        print(f"re-embedding {stale} chunk(s) that only had a vector from another model (not searchable with '{current}').")
     # Embed in SMALL BATCHES — a single /v1/embed call with hundreds of chunks overwhelms the gateway (a large
     # document has 500+ chunks). Batching keeps each request small and lets a big doc embed reliably.
     BATCH = int(os.environ.get("EMBED_BATCH", "32"))
@@ -46,6 +58,9 @@ def main():
         batch = todo[i:i + BATCH]
         res = _call("/v1/embed", {"texts": [c["text"] for c in batch], "kind": "doc"}, timeout=120)
         model, dim, vecs = res["model"], res["dim"], res["vectors"]
+        if model != current:                                 # 0.1.1: the model changed mid-run (or a fallback answered)
+            print(f"FAIL: the gateway answered with '{model}' instead of '{current}' — stopping; retry later.")
+            return 1
         for c, vec in zip(batch, vecs):
             if (c["chunk_hash"], model) in have:
                 continue
