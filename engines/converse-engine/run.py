@@ -27,6 +27,9 @@ def _first_obj(s):
         return {}
 
 
+LANG = {"en": "English", "ar": "Arabic", "hi": "Hindi"}                 # 0.4.1: Arabic
+
+
 @engine.verb("converse", implements="platform.converse@0.1.0")
 def converse(body):
     """Answer a public question grounded ONLY in the tenant's governed capabilities/experience/publications."""
@@ -58,7 +61,10 @@ def converse(body):
     # are the real services a citizen can apply for; without them the bot only knows the capability index.
     offs = [o for o in (body.get("offerings") or []) if isinstance(o, dict) and o.get("service_id")]
     name = prof.get("display_name") or (tenant[:1].upper() + tenant[1:])
-    if not caps and not pubs and not offs:
+    # 0.4.1 (ADR-0159): passages from the organisation's documents that THIS person may read (the host applies the
+    # audience rules and passes only passages that answer the question — the Answer band)
+    docs = [d for d in (body.get("knowledge") or []) if isinstance(d, dict) and d.get("ref") and d.get("text")][:6]
+    if not caps and not pubs and not offs and not docs:
         return {"reply": f"{name} has not published any public services yet.", "citations": [], "suggested": [],
                 "agency": prof.get("legal_name") or name}
 
@@ -80,6 +86,8 @@ def converse(body):
            "notices": [{"ref": p.get("id"), "title": p.get("title"), "summary": p.get("summary"),
                         "status": p.get("status"), "effective_from": p.get("effective_from")} for p in pubs]}
     # 0.4.0 (ADR-0155 stage 3): a signed-in member's OWN applications, passed by the host - never anyone else's
+    if docs:
+        mat["documents"] = [{"ref": d["ref"], "title": d.get("title"), "excerpt": str(d["text"])[:900]} for d in docs]
     mine_apps = body.get("your_applications")
     if isinstance(mine_apps, list):
         mat["your_applications"] = mine_apps[:20]
@@ -87,7 +95,9 @@ def converse(body):
         f"You are the public assistant for {agency} ({mat['jurisdiction']}). Answer the person's question "
         "USING ONLY the AGENCY MATERIAL provided (services = things a person can apply for, each with an apply_url and, "
         "where given, `details`: the questions the form asks, the documents needed and when, the steps with the time "
-        "allowed in days, and the fee rules; capabilities = datasets/maps/tools; notices = public announcements). "
+        "allowed in days, and the fee rules; capabilities = datasets/maps/tools; notices = public announcements; documents = excerpts from the organisation's "
+        "own policies and regulations that this person may read). When a document excerpt answers the question, answer "
+        "from it, keep its numbers exactly, and name the document and clause number (e.g. 'Student Handbook, 3.1'). "
         "When asked how to apply, give the steps and the apply_url. When asked about documents, list them from details, "
         "saying which are needed only after a certain answer. When asked about a fee, work it out ONLY from the fee "
         "rules and show how; if it needs a fact the person has not given (area, land use, value), say which; if there "
@@ -102,7 +112,7 @@ def converse(body):
         "applications on this website. If `your_applications` is absent, the person is not signed in: tell them to sign "
         "in to see their applications. For a question the material cannot answer, suggest 'Ask the office'. "
         "Be concise (2-5 sentences, or a short list). "
-        f"Write in {'Hindi' if locale == 'hi' else 'English'}. "
+        f"Write in the language of the person's question; if unclear, in {LANG.get(locale, 'English')}. "
         'Return ONLY strict JSON: {"reply": string, "used": [refs you relied on], '
         '"suggested": [up to 3 short follow-up questions the material can answer]}.')
     msgs = [{"role": "system", "content": sysp},
@@ -115,6 +125,7 @@ def converse(body):
     by_ref = {c.get("id"): ("capability", c) for c in caps}
     by_ref.update({p.get("id"): ("publication", p) for p in pubs})
     by_ref.update({o.get("id"): ("service", o) for o in offs})
+    by_ref.update({d["ref"]: ("document", d) for d in docs})            # 0.4.1
     cites = []
     for ref in (out.get("used") or [])[:6]:
         kc = by_ref.get(ref)
