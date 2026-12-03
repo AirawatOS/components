@@ -1,0 +1,24 @@
+# A DRIVER (kind=driver) — OPERATION RUNNER (ADR-0161 S3): performs requested business operations on an
+# organisation's system of record. Apps, services and workflows never call the system: they create an
+# integration.operation_request (status pending). On its schedule this driver sends each pending request through the
+# broker's governed egress — the system's key is injected by the broker, and the request's id goes as the
+# Idempotency-Key, so a retry after a timeout cannot apply the change twice (the system replays its first answer).
+# It retries only temporary failures (busy, timeout), up to the operation's limit; a refusal by the system ("not
+# allowed in the current state", "invalid") is recorded as rejected with the reason and never retried. WHICH
+# operations exist and HOW they map to the system is configuration (built in, or the organisation's MAPPING_JSON).
+component_id: ds:airawatdeveloper:driver/operation-runner
+kind: driver
+version: 0.1.0
+provider: ds:airawat:developer
+display_name: Operation Runner (requests → system of record)
+entrypoint: run.py
+confinement_min: L1
+reads: [integration.operation_request]
+writes: [integration.operation_request]
+egress:                               # the simulated systems service (ADR-0161; staging/development only)
+  - { host: sim-systems, rate_per_min: 120, user_agent: "AirawatOS/operation-runner", writes: true }
+secrets: [SOURCE_API_KEY]             # set at install; injected by the broker as `Authorization: Bearer …`
+config: [MAPPING, MAPPING_JSON, SOURCE_URL, MAX_PER_RUN, MAX_ATTEMPTS]
+scopes:
+  - { verb: read,  scope: integration.operation_request }
+  - { verb: write, scope: integration.operation_request }
