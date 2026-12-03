@@ -78,6 +78,28 @@ def _flood_summary(ctx, rows):
 
 RETIRED = ("retired", "withdrawn", "superseded")
 
+# 0.1.4: relevance bands (G-06b; calibrated on university-staging 2026-12-03, docs/plans/university-tenant/05-…).
+# Per embedding model; an organisation overrides them in Settings → Components (MIN_SCORE, CONFIDENT_SCORE).
+BANDS = {"bge-m3": (0.50, 0.60)}
+DEFAULT_BANDS = (0.50, 0.60)
+
+
+def _bands(ctx, model):
+    lo, hi = BANDS.get(model, DEFAULT_BANDS)
+    try:
+        tn = ctx.get("tenant") or ""
+        r = ctx["http"]("POST", ctx["kernel_url"] + "/v1/registry/resolve",
+                        {"id": "ds:%s:platform/component_config/knowledge-engine" % tn}, ctx.get("token"))
+        vals = (((r or {}).get("results") or [{}])[0].get("object") or {}).get("values") or {}
+        lo = float(vals.get("MIN_SCORE", lo)); hi = float(vals.get("CONFIDENT_SCORE", hi))
+    except Exception:
+        pass
+    return lo, max(lo, hi)
+
+
+def _band(score, lo, hi):
+    return "answer" if score >= hi else ("related" if score >= lo else None)
+
 
 def _knowledge_hits(ctx, query, k):
     """Embed the query + cosine-rank the tenant's knowledge.embedding → [(chunk, doc)] hits (shared by both handlers)."""
@@ -146,7 +168,10 @@ def h_expert_chat(ctx):
     kn = []
     try:
         _model, hits = _knowledge_hits(ctx, message, 4)
+        _lo, _hi = _bands(ctx, _model)
         for score, ch, d in hits:
+            if score < _hi:                                   # 0.1.4: ground only on Answer-band passages
+                continue
             kn.append({"text": ch.get("text"), "chunk_hash": ch["chunk_hash"],
                        "citation": {"title": d.get("title"), "locator": ch.get("locator"), "authority": d.get("issuer")}})
     except Exception:
@@ -218,11 +243,14 @@ def h_knowledge_retrieve(ctx):
         model, hits = _knowledge_hits(ctx, query, k)
     except Exception as e:
         return None, str(e)
-    out = [{"score": round(score, 4), "text": ch.get("text"), "chunk_hash": ch["chunk_hash"],
+    lo, hi = _bands(ctx, model)
+    out = [{"score": round(score, 4), "band": _band(score, lo, hi), "text": ch.get("text"), "chunk_hash": ch["chunk_hash"],
             "citation": {"doc_id": ch.get("doc_id"), "title": doc.get("title"), "version": doc.get("current_version"),
                          "locator": ch.get("locator"), "legal_force": doc.get("legal_force"), "authority": doc.get("issuer")}}
-           for score, ch, doc in hits]
-    return {"model": model, "query": query, "results": out}, None
+           for score, ch, doc in hits if score >= lo]                 # 0.1.4: below MIN_SCORE is not returned
+    answered = any(o["band"] == "answer" for o in out)
+    return {"model": model, "query": query, "results": out, "answered": answered,
+            "thresholds": {"min": lo, "confident": hi}}, None
 
 
 HANDLERS = {"expert-chat": h_expert_chat, "knowledge-retrieve": h_knowledge_retrieve}
