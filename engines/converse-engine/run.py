@@ -64,6 +64,14 @@ def converse(body):
     # 0.4.1 (ADR-0159): passages from the organisation's documents that THIS person may read (the host applies the
     # audience rules and passes only passages that answer the question — the Answer band)
     docs = [d for d in (body.get("knowledge") or []) if isinstance(d, dict) and d.get("ref") and d.get("text")][:6]
+    if not caps and not pubs and not offs and not docs and body.get("knowledge_searched"):
+        # 0.4.2: the organisation's documents were searched for this person, and none they may read answers it
+        ar = locale == "ar"
+        msg = ("لم أجد إجابة عن هذا السؤال في الوثائق المتاحة لك." if ar else
+               "I couldn't find this in the documents available to you.")
+        if not body.get("signed_in"):
+            msg += (" إذا كنت عضواً، سجّل الدخول لترى المزيد." if ar else " If you are a member, sign in to see more.")
+        return {"reply": msg, "citations": [], "suggested": [], "agency": prof.get("legal_name") or name}
     if not caps and not pubs and not offs and not docs:
         return {"reply": f"{name} has not published any public services yet.", "citations": [], "suggested": [],
                 "agency": prof.get("legal_name") or name}
