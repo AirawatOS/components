@@ -5,11 +5,13 @@
 # a vector DB is only a scale optimization — brute-force cosine over the tenant's vectors suffices here.
 component_id: ds:airawatdeveloper:engine/embed-chunks
 kind: engine
-version: 0.1.3   # 0.1.3: a section without text in its record is read from the file store (or skipped and reported); a refused batch is embedded one section at a time — one bad section no longer stops the organisation's embedding · 0.1.2: the run tenant from the broker when not set (a Studio sandbox Test); re-embeds sections that only have a vector from another model (fallback during an outage) and never stores a fallback vector · 0.1.1: runs for any tenant (no kmc fallback); embeds only its tenant's chunks
+version: 0.2.0   # 0.2.0: aos SDK (standard step 1) — fully paged reads (20,000-chunk / 50,000-embedding caps left sections unsearchable or re-embedded); produced_by provenance; model unavailable = retry next run · 0.1.3: 0.1.3: a section without text in its record is read from the file store (or skipped and reported); a refused batch is embedded one section at a time — one bad section no longer stops the organisation's embedding · 0.1.2: the run tenant from the broker when not set (a Studio sandbox Test); re-embeds sections that only have a vector from another model (fallback during an outage) and never stores a fallback vector · 0.1.1: runs for any tenant (no kmc fallback); embeds only its tenant's chunks
 provider: ds:airawat:developer
 display_name: Language Embedding Engine
 entrypoint: run.py
 confinement_min: L1
+runtime:
+  profile: standard                  # needs the aos SDK >= 0.1.0a4 in the runtime (ctx.query / embed / component)
 reads: [knowledge.chunk, knowledge.embedding]
 writes: [knowledge.embedding]
 files: [get]                 # 0.1.3: a section's text from the file store when its record has none

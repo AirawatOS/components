@@ -1,5 +1,5 @@
 import sys
-sys.path.insert(0, "/Users/manishsv/Documents/Projects/Airawat/components/_common")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), ".."))  # this SDK, not a fixed checkout
 import aos
 from aos import Ctx, ctx, Reject
 
