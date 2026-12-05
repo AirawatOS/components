@@ -1,0 +1,19 @@
+# A RUNTIME PROFILE (ADR-0030). The STANDARD runtime: plain Python for components that declare no runtime of their
+# own (news, statistics, interpolation, hotspots, knowledge sectioning/indexing, rule extraction …). It exists so that
+# no component runs inside the runtime manager (confinement step 2, launcher patch 135; ADR-0162 P7, ADR-0164 runtime
+# spec). The platform SDK is mounted read-only at /sdk by the launcher, not baked in.
+component_id:   ds:airawatdeveloper:runtime/standard          # a CERTIFIABLE component (kind=runtime, ADR-0022/0030)
+kind:           runtime
+version:        0.1.0
+provider:       ds:airawatdeveloper:developer
+implements:     platform.runtime_invoke@0.1.0          # the governed placement interface (ADR-0058) it satisfies
+runtime_id:     standard
+profile:        standard
+analytics_tier: descriptive
+display_name:   Standard (Python 3.11 · h3)
+image:          manishsv/airawatos-runtime-standard:0.1.0
+image_digest:   ""                                     # stamped from the built image before certification
+provides:       [python3.11, h3, pyyaml, aos-sdk (mounted)]
+isolation:      shared
+confidential:   false
+level:          L2

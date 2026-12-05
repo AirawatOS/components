@@ -1,0 +1,3 @@
+# The standard profile's library set — exactly what the no-runtime components import today (scan 2026-12-05):
+h3==4.5.0
+PyYAML==6.0.3
