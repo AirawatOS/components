@@ -21,7 +21,23 @@ from datetime import datetime, timezone
 
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ["RUN_TOKEN"]
-T = os.environ.get("WRITE_TENANT", "kmc")
+T = (os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or "").strip()
+
+
+def _run_tenant():
+    """0.1.3: the run's organisation from the broker (/v1/context) when the environment does not name it (a Studio
+    sandbox Test) — never a default organisation."""
+    try:
+        req = urllib.request.Request(API + "/v1/context", headers={"X-Run-Token": TOKEN})
+        return (json.loads(urllib.request.urlopen(req, timeout=15).read() or b"{}").get("tenant") or "").strip()
+    except Exception:
+        return ""
+
+
+T = T or _run_tenant()
+if not T:
+    raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT, or the broker's /v1/context) — refusing to write")
+_MINE = lambda rows: [r for r in rows if str((r.get("object") or r).get("id", "")).startswith("ds:%s:" % T)]
 ONLY_DOC = os.environ.get("DOC_ID")                       # a specific doc_id, or all acquired/chunked docs
 SEGMENT_ENRICH = os.environ.get("SEGMENT_ENRICH", "0") == "1"   # opt-in LLM fallback for UNstructured docs
 SEGMENT_MODEL = os.environ.get("SEGMENT_MODEL", "claude-sonnet-5")
@@ -112,6 +128,14 @@ def _toc_like(rest):
     return bool(re.search(r"[^\d.]\s+\d{1,4}\s*$", rest)) and len(rest.split()) <= 16
 
 
+def _heading_start(rest):
+    """0.1.3: a no-dot opener starts a heading word — an upper-case letter, OR a letter from a script without
+    letter case (Arabic, Hebrew, Devanagari, CJK …), where `isupper()` is always False and every clause used to be
+    missed (the document fell back to character windows). Prose decimals ("2.5 m") still start lower-case/digits."""
+    c = rest[:1]
+    return c.isupper() or (c.isalpha() and not c.islower())
+
+
 def _openers(lines):
     """Detect the numbered-unit openers in document order, robust to PDF noise. Two conventions are handled
     by DETECTING which the document uses: some mark sections with a trailing dot ('1.5.1.'), others do not
@@ -133,7 +157,7 @@ def _openers(lines):
             continue
         # suppress prose decimals ("2.5 m", "1.33 ECS"): in a trailing-dot doc a real opener HAS the dot;
         # in a no-dot doc a real opener starts a Capitalised heading/word.
-        if (had_dot if trailing_dot else rest[:1].isupper()):
+        if (had_dot if trailing_dot else _heading_start(rest)):
             out.append((i, m.group(1)))
     return out
 
@@ -308,14 +332,14 @@ def main():
     import time as _t
     docs = []
     for attempt in range(6):
-        alld = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.document", "limit": 1000}).get("results", [])]
-        docs = [d for d in alld if d.get("doc_id") == ONLY_DOC] if ONLY_DOC else alld
+        alld = [r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.document", "limit": 1000}).get("results", []))]
+        docs = [d for d in alld if d.get("doc_id") == ONLY_DOC] if ONLY_DOC else [d for d in alld if not d.get("current_version")]   # scheduled: new / re-acquired only
         if docs or not ONLY_DOC:
             break
         _t.sleep(1.5)
     if not docs:
         print(f"no knowledge.document to chunk{f' for {ONLY_DOC!r}' if ONLY_DOC else ''}."); return 0
-    versions = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.version", "limit": 2000}).get("results", [])]
+    versions = [r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.version", "limit": 2000}).get("results", []))]
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     for doc in docs:

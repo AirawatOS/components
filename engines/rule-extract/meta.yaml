@@ -6,7 +6,7 @@
 # Proposals; a human approves before they go live to the rules-evaluation engine. AI proposes, never enacts.
 component_id: ds:airawat:engine/rule-extract
 kind: engine
-version: 0.1.0
+version: 0.1.1   # 0.1.1: holds documents whose text extraction is partial until approved (extraction_quality, doc-ingest 0.2.5) · 0.1.0
 provider: ds:airawat:developer
 display_name: Guideline → Rule Extractor
 entrypoint: run.py

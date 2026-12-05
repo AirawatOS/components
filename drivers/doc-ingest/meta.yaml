@@ -1,0 +1,34 @@
+# A DRIVER (kind=driver) — KNOWLEDGE INGEST, as a scheduled job. A person (or an app) adds a document by writing a
+# knowledge.ingest_request — the original already in the filestore (chunked upload → file_id) or an official URL — and
+# this driver does the rest on its schedule:
+#   pending  → extract the text in the DOCUMENTS runtime (pypdf), store the original + the text, write the
+#              knowledge.document (status acquired)                                                   → acquired
+#   then follows the downstream engines (their own schedules) and records where the document is:
+#              doc-chunk-version → sectioned · embed-chunks → indexed · rule-extract → rules_proposed → done
+# Every stage is idempotent and the request carries its stage, counts and any error (retried up to 3 attempts), so a
+# restart resumes instead of losing work. The app host does no extraction and holds no threads.
+component_id: ds:airawatdeveloper:driver/doc-ingest
+kind: driver
+version: 0.2.5   # 0.2.5 (review 2): identity — doc_id fixed at the first claim (title + request fingerprint; never another request's document); idempotent recovery — a document already holding this content keeps its versions/sections; extraction quality recorded per page (pages_blob, extraction_quality; partial → rule-extract holds); limits (source bytes, text chars, Word expansion, parse time); https + each redirect checked before following; filtered paged queries; tenant-scope check; version from the platform · 0.2.4: 0.2.4 (review): only temporary failures are retried; a stuck 'extracting' request is reclaimed; provenance names the real version; an update keeps the document's other fields; HTML keeps paragraphs and headings; records read page by page; allowed web hosts from ALLOWED_HOSTS; non-UTF-8 text decoded; MAX_PDF_PAGES · 0.2.3: 0.2.3: the document keeps the Docs document it was published from (source_doc; a request naming its doc_id already makes a new version — Update from Docs, G-41) · 0.2.2: 0.2.2: short text documents (an FAQ entry) are accepted — the 200-character scan check applies to PDFs only · 0.2.1: 0.2.1: documents with a non-Latin (e.g. Arabic) title get a unique id (they collided as 'document'); no 'None pages' for text files · 0.2.0: 0.2.0: the run tenant from the broker when not set (a Studio sandbox Test); Word (.docx) documents; format detected from the file itself; Arabic presentation forms normalised and reversed-order Arabic from a PDF refused with a clear reason (never indexed garbled); the document carries its knowledge collection + language (ADR-0159)
+provider: ds:airawat:developer
+display_name: Document Ingest (scheduled)
+entrypoint: run.py
+confinement_min: L1
+runtime:
+  profile: documents                 # pypdf lives in the certified documents runtime, not the host
+reads: [knowledge.ingest_request, knowledge.document, knowledge.version, knowledge.chunk, knowledge.embedding, governance.rule]
+writes: [knowledge.ingest_request, knowledge.document]
+files: [get, put]
+egress:                              # official sources a request may name by URL (large PDFs: fetched directly, declared here)
+  - { host: www.mohua.gov.in, rate_per_min: 10, user_agent: "AirawatOS/doc-ingest (+https://airawat.org)" }
+  - { host: mohua.gov.in,     rate_per_min: 10, user_agent: "AirawatOS/doc-ingest (+https://airawat.org)" }
+config: [MAX_NEW_PER_RUN, ALLOWED_HOSTS, MAX_PDF_PAGES, MAX_SOURCE_BYTES, MAX_TEXT_CHARS, MAX_DOCX_XML_BYTES, MAX_ZIP_RATIO, MAX_EXTRACT_SECONDS, MIN_TEXT_PAGES_PCT]
+scopes:
+  - { verb: read,  scope: knowledge.ingest_request }
+  - { verb: read,  scope: knowledge.document }
+  - { verb: read,  scope: knowledge.version }
+  - { verb: read,  scope: knowledge.chunk }
+  - { verb: read,  scope: knowledge.embedding }
+  - { verb: read,  scope: governance.rule }
+  - { verb: write, scope: knowledge.ingest_request }
+  - { verb: write, scope: knowledge.document }
