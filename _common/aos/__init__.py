@@ -202,7 +202,9 @@ class Ctx:
         `fetches` supplies egress responses offline: a dict url→{status,body,headers} or a callable
         (url, method, body, inject)→that dict — so a fetch driver is testable without network or fabrication."""
         store = store if store is not None else {}
-        blobs = {}                                  # content-addressed blob store — same seam a driver runs live
+        import copy as _copy
+        _cp = _copy.deepcopy                        # records go in and come out as copies — like the real platform,
+        blobs = {}                                  # so a test can tell a fresh read from a stale one                                  # content-addressed blob store — same seam a driver runs live
         def _fput(b):
             fid = "sha2-256:" + hashlib.sha256(b).hexdigest()   # digest IS the id (write-once + dedup)
             blobs[fid] = b
@@ -213,11 +215,11 @@ class Ctx:
                 raise Reject(f"ctx.fetch: no offline fixture for {url} (seed Ctx.in_memory(fetches=...) in your test)")
             return r
         cx = cls(body=body, tenant=tenant,
-                 kquery=lambda s, w: [o for o in store.values() if o.get("schema") == s and _matches(o, w)],
-                 kfind=lambda s: [o for o in store.values() if o.get("schema") == s],
-                 kwrite=lambda i, o, **_env: store.__setitem__(i, o),
-                 kget=lambda i, s=None: store.get(i),
-                 kbatch=lambda entries, asserted_at=None: [store.__setitem__(o["id"], o) for o, _vt in entries],
+                 kquery=lambda s, w: [_cp(o) for o in store.values() if o.get("schema") == s and _matches(o, w)],
+                 kfind=lambda s: [_cp(o) for o in store.values() if o.get("schema") == s],
+                 kwrite=lambda i, o, **_env: store.__setitem__(i, _cp(o)),
+                 kget=lambda i, s=None: _cp(store.get(i)),
+                 kbatch=lambda entries, asserted_at=None: [store.__setitem__(o["id"], _cp(o)) for o, _vt in entries],
                  fput=_fput, fget=lambda i: blobs.get(i), ffetch=_ffetch,
                  caps={"kfind_x": lambda schema, target, where=None:      # cross-tenant read, testable offline
                        [o for o in store.values() if o.get("schema") == schema and o.get("tenant") == target]})
@@ -232,21 +234,37 @@ class Ctx:
         api, tok = os.environ.get("AIRAWAT_API", ""), os.environ.get("RUN_TOKEN", "")
         hdr = {"Content-Type": "application/json", "X-Run-Token": tok}
 
-        def _req(method, path, payload=None, tries=4, timeout=90):
+        def _req(method, path, payload=None, tries=4, timeout=90, retry=True):
+            """One broker call. Retries what may pass (5xx, 408/429, connection loss, timeout, an unreadable answer) —
+            unless retry=False (a call that may already have taken effect outside, e.g. a POST fetch). Failures are
+            classified (ADR-0162 C4): Temporary — try again next run; Permanent — retrying cannot fix it; a plain
+            Reject for 401/403 (usually a missing grant: the run's problem, fixable by an administrator)."""
             data = json.dumps(payload).encode() if payload is not None else None
             last = None
-            for a in range(tries):
+            for a in range(tries if retry else 1):
                 try:
                     req = urllib.request.Request(api + path, data=data, headers=hdr, method=method)
                     with urllib.request.urlopen(req, timeout=timeout) as r:
                         return json.loads(r.read() or b"{}")
                 except urllib.error.HTTPError as e:
-                    if e.code in (502, 503, 504) and a < tries - 1:
+                    code = e.code
+                    try:
+                        detail = e.read().decode()[:200]
+                    except Exception:
+                        detail = ""
+                    if code in (408, 429, 502, 503, 504) and retry and a < tries - 1:
                         time.sleep(1.5 * (a + 1)); last = e; continue
-                    raise Reject(f"broker {method} {path} → {e.code}: {e.read().decode()[:200]}")
-                except urllib.error.URLError as e:
-                    last = e; time.sleep(1.5 * (a + 1))
-            raise Reject(f"broker {method} {path} failed: {last}")
+                    msg = f"broker {method} {path} → {code}: {detail}"
+                    if code >= 500 or code in (408, 429):
+                        raise Temporary(msg)
+                    if code in (401, 403):
+                        raise Reject(msg)
+                    raise Permanent(msg)
+                except (urllib.error.URLError, OSError, ValueError) as e:   # connection lost, timeout, unreadable answer
+                    last = e
+                    if retry and a < tries - 1:
+                        time.sleep(1.5 * (a + 1))
+            raise Temporary(f"broker {method} {path} failed: {type(last).__name__}: {last}")
 
         return _broker_ctx(_req, body)
 
@@ -568,7 +586,9 @@ def _broker_ctx(_req, body):
         """Server-filtered (equality) + keyset-paged read — every page, 500 at a time (standard step 1)."""
         cursor = None
         while True:
-            q = {"scope": scope, "schema": scope, "limit": 500}
+            # filtered: one large page — the kernel loads the whole filtered set per page anyway, and its filtered cursor
+            # ends early if a page's last row stops matching between calls (kernel gap: filter push-down + stable cursor)
+            q = {"scope": scope, "schema": scope, "limit": 5000 if where else 500}
             if where:
                 q["filter"] = where
             if cursor:
@@ -636,8 +656,12 @@ def _broker_ctx(_req, body):
         if inject:
             payload["inject"] = inject          # {"name": "<secret>"} — broker injects; component never sees the value
         if headers:
-            payload["headers"] = dict(headers)  # standard step 1: e.g. Idempotency-Key, Content-Type (were dropped)
-        return _req("POST", "/v1/fetch", payload) or {}
+            payload["headers"] = dict(headers)  # sent; NOTE the kernel's /v1/fetch does not forward them upstream yet
+        idem = payload["method"] in ("GET", "HEAD")
+        try:                                     # a POST/PUT may already have reached the outside system: never retried
+            return _req("POST", "/v1/fetch", payload, retry=idem) or {}
+        except TypeError:                        # a transport without the retry parameter
+            return _req("POST", "/v1/fetch", payload) or {}
 
     tenant = (_req("GET", "/v1/context") or {}).get("tenant") if body is None else None
     return Ctx(body=body, tenant=tenant, kfind=kfind, kwrite=kwrite, kget=kget, kbatch=kbatch,

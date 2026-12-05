@@ -49,11 +49,64 @@ try:
     check("complete returns the whole answer (model + receipt kept)", a.get("model") == "kimi-k3" and a.get("receipt") == "rc-1")
     print("[broker fetch headers]")
     ctx.fetch("https://sis.example/attendance", method="POST", body="{}", headers={"Idempotency-Key": "op-1"})
-    check("headers are forwarded (were dropped before)", seen[-1][2].get("headers") == {"Idempotency-Key": "op-1"})
+    check("headers are sent to the broker (the kernel does not forward them yet)", seen[-1][2].get("headers") == {"Idempotency-Key": "op-1"})
     ctx.fetch("https://sis.example/x")
     check("no headers key when none are given", "headers" not in seen[-1][2])
 finally:
     aos._current.reset(tok)
+
+print("[transport: failures are classified, timeouts contained]")
+import io, urllib.error, urllib.request
+from aos import Permanent as _P, Temporary as _T
+_real_urlopen, _real_sleep = urllib.request.urlopen, aos.time.sleep
+aos.time.sleep = lambda s: None
+calls = []
+def _net(plan):
+    """plan: path → list of outcomes in order ('timeout' | int HTTP code | dict answer)."""
+    def urlopen(req, timeout=None):
+        path = req.full_url.split("http://broker", 1)[1]
+        calls.append(path)
+        o = plan[path].pop(0) if len(plan[path]) > 1 else plan[path][0]
+        if o == "timeout":
+            raise TimeoutError("timed out")
+        if isinstance(o, int):
+            raise urllib.error.HTTPError(req.full_url, o, "x", {}, io.BytesIO(b"detail"))
+        return io.BytesIO(json.dumps(o).encode())
+    return urlopen
+import json
+os.environ["AIRAWAT_API"] = "http://broker"; os.environ["RUN_TOKEN"] = "t"
+def _ctx(plan):
+    urllib.request.urlopen = _net(dict({"/v1/context": [{"tenant": "u"}]}, **plan))
+    return Ctx.from_broker()
+def _raises(fn):
+    try:
+        fn(); return None
+    except Exception as e:
+        return type(e)
+try:
+    cx = _ctx({"/v1/embed": ["timeout"]})
+    check("a timeout is retried, then Temporary (not an escaping TimeoutError)", _raises(lambda: cx.embed(["x"])) is _T)
+    cx = _ctx({"/v1/embed": ["timeout", {"model": "m", "vectors": [[1]]}]})
+    check("a timeout followed by success succeeds", cx.embed(["x"])["model"] == "m")
+    cx = _ctx({"/v1/read": [404]})
+    check("404 → Permanent", _raises(lambda: cx.get("ds:u:a/b", "a")) is _P)
+    cx = _ctx({"/v1/read": [403]})
+    r = _raises(lambda: cx.get("ds:u:a/b", "a"))
+    check("403 → a plain refusal (Reject, neither Permanent nor Temporary)", r is aos.Reject)
+    cx = _ctx({"/v1/read": [503]})
+    check("503 after retries → Temporary", _raises(lambda: cx.get("ds:u:a/b", "a")) is _T)
+    del calls[:]
+    cx = _ctx({"/v1/fetch": [504]})
+    _raises(lambda: cx.fetch("https://sis.example/attendance", method="POST", body="{}"))
+    check("a POST fetch is sent once — never retried", calls.count("/v1/fetch") == 1)
+    del calls[:]
+    cx = _ctx({"/v1/fetch": [504]})
+    _raises(lambda: cx.fetch("https://sis.example/attendance"))
+    check("a GET fetch is retried", calls.count("/v1/fetch") == 4)
+    cx = _ctx({"/v1/query": [{"results": [], "next_cursor": None}]})
+    del calls[:]; cx.query("knowledge.chunk", {"doc_id": "a"})
+finally:
+    urllib.request.urlopen, aos.time.sleep = _real_urlopen, _real_sleep
 
 print("[in-memory query]")
 store = {r["id"]: dict(r) for r in ROWS}

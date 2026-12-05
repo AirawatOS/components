@@ -189,8 +189,12 @@ def extract_document(doc, rq, cap):
             n += 1
     if rq:                                                    # hand the request back to doc-ingest (it records 'done')
         try:
-            ctx.update(rq["id"], "knowledge.ingest_request", status="rules_proposed", updated_at=now,
-                       counts=dict(rq.get("counts") or {}, rules_extracted=n))
+            live = ctx.get(rq["id"], "knowledge.ingest_request") or {}
+            if live.get("status") == "indexed":               # only if nobody moved it on meanwhile; counts from the live record
+                ctx.update(rq["id"], "knowledge.ingest_request", status="rules_proposed", updated_at=now,
+                           counts=dict(live.get("counts") or {}, rules_extracted=n))
+            else:
+                print("  %s: request %s is now %r — left as it is" % (did, rq["id"], live.get("status")))
         except Reject as e:                                   # best-effort — progress must never lose extracted rules
             print("  %s: could not record progress on %s (%s) — the rules above were written" % (did, rq["id"], str(e)[:80]))
     return n, ("%s: re-linked %d rule(s); extracted %d new (model %s); %d not quantitative; %d reviewed kept; "

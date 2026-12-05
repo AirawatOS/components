@@ -70,6 +70,27 @@ class Tests(unittest.TestCase):
         rq = self.store["ds:uni:knowledge/ingest_request/rules"]
         self.assertEqual((rq["status"], rq["counts"]["rules_extracted"], rq["title"]), ("rules_proposed", 1, "Library rules"))
 
+    def test_progress_keeps_counts_written_meanwhile_and_respects_a_moved_request(self):
+        self.document()
+        rid = "ds:uni:knowledge/ingest_request/rules"
+        real = self.model.__call__
+        def model_and_doc_ingest_writes(messages, max_tokens=900):
+            self.store[rid] = dict(self.store[rid], counts={"pages": 12})     # doc-ingest writes while we extract
+            return real(messages, max_tokens)
+        self.cx._caps["complete"] = model_and_doc_ingest_writes
+        R.main()
+        self.assertEqual(self.store[rid]["counts"], {"pages": 12, "rules_extracted": 1})
+        self.store[rid] = dict(self.store[rid], status="indexed")
+        def model_and_retire(messages, max_tokens=900):
+            self.store[rid] = dict(self.store[rid], status="retired")
+            return real(messages, max_tokens)
+        self.cx._caps["complete"] = model_and_retire
+        self.store["ds:uni:knowledge/version/rules-v1"]["chunks"][0]["locator"]["eid"] = "new"
+        self.store["ds:uni:knowledge/chunk/rules0"]["locator"]["eid"] = "new"
+        self.store["ds:uni:knowledge/chunk/rules0"]["chunk_hash"] = self.store["ds:uni:knowledge/version/rules-v1"]["chunks"][0]["chunk_hash"] = "sha2-256:changed"
+        R.main()
+        self.assertEqual(self.store[rid]["status"], "retired")
+
     def test_partial_extraction_held_until_approved(self):
         self.document(quality={"status": "partial", "requires_review": True, "failed_pages": [3]})
         R.main()
