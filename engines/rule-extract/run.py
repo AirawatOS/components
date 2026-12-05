@@ -84,9 +84,21 @@ def _section_label(loc):
     return loc.get("label") or "section"
 
 
+def eligible(doc):
+    """0.1.1: rules are proposed only from a document whose text extraction is complete, or whose partial extraction
+    a person has approved (extraction_quality.approved_by) — never from text with pages missing, unnoticed."""
+    q = doc.get("extraction_quality") or {}
+    return not q.get("requires_review") or bool(q.get("approved_by"))
+
+
 def main():
     all_docs = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.document", "limit": 500}).get("results", [])]
     targets = [d for d in all_docs if d.get("doc_id") == DOC_ID] if DOC_ID else all_docs   # DOC_ID scopes; unset = all
+    held = [d for d in targets if not eligible(d)]                                          # 0.1.1: extraction quality
+    for d in held:
+        print(f"  {d.get('doc_id')}: held — partial text extraction not yet approved (pages: "
+              f"{(d.get('extraction_quality') or {}).get('failed_pages') or (d.get('extraction_quality') or {}).get('unexpected_empty_pages')})")
+    targets = [d for d in targets if eligible(d)]
     if not targets:
         print(f"no knowledge.document{f' {DOC_ID!r}' if DOC_ID else ''}."); return 1
     versions = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.version", "limit": 3000}).get("results", [])]
