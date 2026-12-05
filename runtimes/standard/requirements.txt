@@ -2,5 +2,6 @@
 h3==4.5.0
 PyYAML==6.0.3
 # The platform SDK (`import aos`), pinned to an exact components commit so the certified runtime fixes its version.
-# air-sensors and air-quality-advisory import it; it was in neither the runtime manager nor its _common folder.
-airawatos-aos @ https://github.com/AirawatOS/components/archive/550fa2fc492454e0c3a0ddb31d26e845ad23447a.tar.gz#subdirectory=_common
+# 0.1.1: aos 0.1.0a4 (components main dc47c74, PR #26) — ctx.query / update / complete / component, Permanent /
+# Temporary. Additive: components written for 0.1.0 run unchanged.
+airawatos-aos @ https://github.com/AirawatOS/components/archive/dc47c74fe55bdb72063620bddfa32a8aaaa8dee6.tar.gz#subdirectory=_common

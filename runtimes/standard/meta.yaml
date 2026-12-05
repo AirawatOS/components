@@ -4,15 +4,15 @@
 # spec). The platform SDK is installed in the image, pinned to an exact components commit.
 component_id:   ds:airawatplatform:runtime/standard           # a CERTIFIABLE component (kind=runtime, ADR-0022/0030)
 kind:           runtime
-version:        0.1.0
+version:        0.1.1      # 0.1.1: SDK aos 0.1.0a4 (components dc47c74) — additive; 0.1.0: first release
 provider:       ds:airawatplatform:developer
 implements:     platform.runtime_invoke@0.1.0          # the governed placement interface (ADR-0058) it satisfies
 runtime_id:     standard
 profile:        standard
 analytics_tier: descriptive
 display_name:   Standard (Python 3.11 · h3)
-image:          manishsv/airawatos-runtime-standard:0.1.0
-image_digest:   sha256:5206483d7451756a160726eca4186dfd4266ef67e9b4dfdc428d979779c5918a                # the CERTIFIED image content id (launcher runs only this)
+image:          manishsv/airawatos-runtime-standard:0.1.1
+image_digest:   sha256:bb185bffedb24e5ed50186c0aa93de076e5bddb4ec93907de7bd62cbbcc09379                # the CERTIFIED image content id (launcher runs only this)
 provides:       [python3.11, h3, pyyaml, aos]
 isolation:      shared
 confidential:   false
