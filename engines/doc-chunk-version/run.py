@@ -16,50 +16,24 @@ regex on the numbering, deterministic PDF line-wrap repair, and the doc's own `[
 to a `responsibility` list. An OPTIONAL LLM fallback (env SEGMENT_ENRICH=1) handles documents that lack
 usable numbering, where structure must be inferred — off by default so the engine stays deterministic.
 """
-import base64, hashlib, json, os, re, urllib.request
+import hashlib, os, re
 from datetime import datetime, timezone
 
-API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
-TOKEN = os.environ["RUN_TOKEN"]
-T = (os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or "").strip()
+from aos import driver, ctx, Permanent, Temporary, Reject
 
-
-def _run_tenant():
-    """0.1.3: the run's organisation from the broker (/v1/context) when the environment does not name it (a Studio
-    sandbox Test) — never a default organisation."""
-    try:
-        req = urllib.request.Request(API + "/v1/context", headers={"X-Run-Token": TOKEN})
-        return (json.loads(urllib.request.urlopen(req, timeout=15).read() or b"{}").get("tenant") or "").strip()
-    except Exception:
-        return ""
-
-
-T = T or _run_tenant()
-if not T:
-    raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT, or the broker's /v1/context) — refusing to write")
-_MINE = lambda rows: [r for r in rows if str((r.get("object") or r).get("id", "")).startswith("ds:%s:" % T)]
-ONLY_DOC = os.environ.get("DOC_ID")                       # a specific doc_id, or all acquired/chunked docs
+# 0.2.0 (standard step 1, ADR-0162): all platform I/O through the aos SDK — server-filtered, fully paged queries (no
+# silent 1000/2000 cap, which could hide a document's versions and re-mint v1 over it); one document's failure no
+# longer stops the run; document status changes only the named fields of the latest record; records carry
+# provenance; the model is the gateway's choice (SEGMENT_MODEL removed). Chunking is unchanged from 0.1.3.
+ONLY_DOC = os.environ.get("DOC_ID")                       # a specific doc_id, or all documents without a version
 SEGMENT_ENRICH = os.environ.get("SEGMENT_ENRICH", "0") == "1"   # opt-in LLM fallback for UNstructured docs
-SEGMENT_MODEL = os.environ.get("SEGMENT_MODEL", "claude-sonnet-5")
 
 
-def _call(path, body, timeout=40):
-    # Retry transient broker/filestore errors (5xx / connection) so a momentary blip during a large write
-    # doesn't abort the whole pipeline. 4xx (auth/capability) raise immediately — those are not transient.
-    import time as _t
-    for _a in range(4):
-        req = urllib.request.Request(API + path, data=json.dumps(body).encode(),
-            headers={"Content-Type": "application/json", "X-Run-Token": TOKEN}, method="POST")
-        try:
-            return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
-        except urllib.error.HTTPError as e:
-            if e.code >= 500 and _a < 3:
-                _t.sleep(1.5 * (_a + 1)); continue
-            raise
-        except urllib.error.URLError:
-            if _a < 3:
-                _t.sleep(1.5 * (_a + 1)); continue
-            raise
+def _ai_text(prompt, max_tokens):
+    r = ctx.ai([{"role": "user", "content": prompt}], max_tokens=max_tokens)
+    if isinstance(r, dict):
+        r = r.get("content") or (r.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    return (r or "").strip()
 
 
 def _sha(b):
@@ -214,17 +188,13 @@ def _garbled(text):
 def _llm_cleanup(text):
     """OPTIONAL, opt-in (SEGMENT_ENRICH=1): repair a garbled chunk's PROSE via one bounded broker
     /v1/complete call — rejoin residual letter-spaced / broken words ONLY, never add/remove/reword content
-    (this is a citation surface). Best-effort: returns the input unchanged on any failure. NOTE: never send
-    `temperature` to claude-sonnet-5 (deprecated → gateway 502s)."""
+    (this is a citation surface). Best-effort: returns the input unchanged on any failure."""
     prompt = ("Repair text extracted from a PDF. Rejoin letter-spaced and broken words into normal readable "
               "prose. Fix ONLY spacing and word-breaks — do NOT add, remove, summarise, reword, or reorder any "
               "content, and keep all numbers/section labels verbatim. Return only the corrected text.\n\n"
               + text[:2600])
     try:
-        r = _call("/v1/complete", {"model": SEGMENT_MODEL, "max_tokens": 1400,
-                                   "messages": [{"role": "user", "content": prompt}]}, timeout=58)
-        out = (r.get("content") or r["choices"][0]["message"]["content"] or "").strip()
-        return out or text
+        return _ai_text(prompt, 1400) or text
     except Exception as e:
         print(f"    [cleanup] failed ({e}) — keeping deterministic text"); return text
 
@@ -267,8 +237,7 @@ def chunk_eid(text, doc):
 def _llm_segment(text, doc):
     """OPTIONAL fallback for documents WITHOUT usable numbering (SEGMENT_ENRICH=1). One bounded broker
     /v1/complete call per window asks the model to emit structural units it can title + eId. Best-effort:
-    any failure returns None so the caller uses the plain window chunker. NOTE: never send `temperature`
-    to claude-sonnet-5 (deprecated → the gateway 502s)."""
+    any failure returns None so the caller uses the plain window chunker."""
     out, i, size = [], 0, 6000
     while i < len(text):
         seg = text[i:i + size]; i += size
@@ -276,10 +245,8 @@ def _llm_segment(text, doc):
                   '[{"eid":"<slug>","heading":"<short>","text":"<clean prose>"}] — eid a short kebab slug from '
                   "the heading, text with PDF line-wrap repaired. No prose outside the JSON.\n\n" + seg)
         try:
-            r = _call("/v1/complete", {"model": SEGMENT_MODEL, "max_tokens": 1500,
-                                       "messages": [{"role": "user", "content": prompt}]}, timeout=58)
-            content = r.get("content") or r["choices"][0]["message"]["content"]
-            arr = json.loads(re.search(r"\[.*\]", content, re.S).group(0))
+            import json
+            arr = json.loads(re.search(r"\[.*\]", _ai_text(prompt, 1500), re.S).group(0))
         except Exception as e:
             print(f"    [enrich] window @{i} failed ({e}) — plain window fallback"); return None
         for u in arr:
@@ -326,82 +293,103 @@ def chunk_text(text, style, doc=None):
     return [(l, t) for l, t in out if t.strip()]
 
 
+def _now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def chunk_document(doc):
+    """Chunk one document and record its version. Returns a one-line summary. Raises Permanent / Temporary."""
+    T, now, prov = ctx.tenant, _now(), ctx.component.provenance()
+    did = doc["doc_id"]
+    if not doc.get("blob"):
+        raise Permanent("no blob")
+    raw = ctx.file.get(doc["blob"])
+    if raw is None or raw == b"":
+        raise Permanent("blob %s is empty or missing" % doc["blob"])
+    text = raw.decode("utf-8", "replace")
+    pieces = chunk_text(text, doc.get("citation_style", "paragraph"), doc)
+    if not pieces:
+        raise Permanent("no text to chunk")
+    kinds = {loc.get("kind") for loc, _ in pieces}
+
+    manifest = []
+    for idx, (locator, ctext) in enumerate(pieces):
+        chash = ctx.file.put(ctext.encode("utf-8"))           # content-addressed (sha2-256) — dedup
+        cid = "ds:%s:knowledge/chunk/%s" % (T, chash.split(":")[1][:16])
+        ctx.write({"schema": "knowledge.chunk", "id": cid, "chunk_hash": chash, "doc_id": did, "text": ctext,
+                   "locator": locator, "word_count": len(ctext.split()), "tenant": T, "produced_by": prov},
+                  valid_from=now, asserted_at=now)
+        manifest.append({"chunk_hash": chash, "index": idx, "locator": locator})
+
+    root = _sha("".join(m["chunk_hash"] for m in manifest).encode())
+    prior = sorted(ctx.query("knowledge.version", {"doc_id": did}), key=lambda v: v.get("version_no", 0))
+    prior = [v for v in prior if str(v.get("id", "")).startswith("ds:%s:" % T)]
+    cur = prior[-1] if prior else None
+    if cur and cur.get("root_hash") == root:
+        note = "unchanged (root %s…)" % root[:22]
+        if cur.get("chunks") != manifest:                     # same content — refresh locators (e.g. headings)
+            ctx.update(cur["id"], "knowledge.version", valid_from=now, asserted_at=now, chunks=manifest)
+            note += " — refreshed manifest locators"
+        if doc.get("status") != "chunked" or doc.get("error") or doc.get("current_version") != cur["id"]:
+            ctx.update(doc["id"], "knowledge.document", valid_from=now, asserted_at=now, status="chunked", error=None, current_version=cur["id"])
+            note += " — status → chunked"
+        return "%s: %s" % (did, note)
+
+    vno = (cur["version_no"] + 1) if cur else 1
+    vid = "ds:%s:knowledge/version/%s-v%d" % (T, did, vno)
+    if ctx.get(vid, "knowledge.version"):                     # never overwrite an existing version
+        raise Permanent("%s already exists but is not the latest the query returned — refusing to overwrite" % vid)
+    ctx.write({"schema": "knowledge.version", "id": vid, "doc_id": did, "version_no": vno, "root_hash": root,
+               "chunk_count": len(manifest), "chunks": manifest, "supersedes": cur["id"] if cur else None,
+               "created_at": now, "tenant": T, "produced_by": prov}, valid_from=now, asserted_at=now)
+    ctx.update(doc["id"], "knowledge.document", valid_from=now, asserted_at=now, current_version=vid, status="chunked", error=None)
+
+    prev_hashes = {c["chunk_hash"] for c in (cur.get("chunks", []) if cur else [])}
+    now_hashes = {m["chunk_hash"] for m in manifest}
+    share = " · %d shared + %d new vs v%d" % (len(now_hashes & prev_hashes), len(now_hashes - prev_hashes),
+                                              cur["version_no"]) if cur else ""
+    anchors = [m["locator"].get("eid") or m["locator"].get("label") or "?" for m in manifest]
+    preview = ", ".join(anchors[:6]) + (", …(+%d)" % (len(anchors) - 6) if len(anchors) > 6 else "")
+    return "%s v%d: %d chunks · locator=%s [%s] · root %s…%s" % (did, vno, len(manifest), "/".join(sorted(kinds)),
+                                                                preview, root[:22], share)
+
+
+@driver.main
 def main():
-    # When invoked for a specific doc right after it was acquired, tolerate a brief read-after-write lag:
-    # re-query a few times before giving up (a freshly-written knowledge.document may not be query-visible yet).
+    if not ctx.tenant:
+        raise Permanent("no organisation for this run (the broker's /v1/context) — refusing to write")
     import time as _t
     docs = []
-    for attempt in range(6):
-        alld = [r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.document", "limit": 1000}).get("results", []))]
-        docs = [d for d in alld if d.get("doc_id") == ONLY_DOC] if ONLY_DOC else [d for d in alld if not d.get("current_version")]   # scheduled: new / re-acquired only
+    for _ in range(6):                                        # a just-acquired DOC_ID may lag query visibility
+        # scheduled: documents without a version that have not failed — a failed one returns when doc-ingest
+        # re-imports it (new status), or when it is named with DOC_ID
+        where = {"doc_id": ONLY_DOC} if ONLY_DOC else {"current_version": {"exists": False}, "status": {"ne": "failed"}}
+        docs = [d for d in ctx.query("knowledge.document", where) if str(d.get("id", "")).startswith("ds:%s:" % ctx.tenant)]
         if docs or not ONLY_DOC:
             break
         _t.sleep(1.5)
     if not docs:
-        print(f"no knowledge.document to chunk{f' for {ONLY_DOC!r}' if ONLY_DOC else ''}."); return 0
-    versions = [r.get("object") or r for r in _MINE(_call("/v1/query", {"scope": "knowledge.version", "limit": 2000}).get("results", []))]
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
+        print("no knowledge.document to chunk%s." % (" for %r" % ONLY_DOC if ONLY_DOC else "")); return 0
+    failed = temporary = 0
     for doc in docs:
-        did = doc["doc_id"]
-        got = _call("/v1/file/get", {"id": doc["blob"]})
-        text = base64.b64decode(got["content_b64"]).decode("utf-8", "replace")
-        pieces = chunk_text(text, doc.get("citation_style", "paragraph"), doc)
-        kinds = {loc.get("kind") for loc, _ in pieces}
-
-        manifest = []
-        for idx, (locator, ctext) in enumerate(pieces):
-            cb = ctext.encode("utf-8"); chash = _sha(cb)
-            _call("/v1/file/put", {"content_b64": base64.b64encode(cb).decode()})   # content-addressed store (dedup)
-            cid = f"ds:{T}:knowledge/chunk/{chash.split(':')[1][:16]}"
-            _call("/v1/write", {"scope": "knowledge.chunk", "id": cid, "object": {
-                "schema": "knowledge.chunk", "id": cid, "chunk_hash": chash, "doc_id": did, "text": ctext,
-                "locator": locator,                        # rich locator (eId + uri + heading/responsibility) — ADR-0057
-                "word_count": len(ctext.split()), "tenant": T}, "valid_time": {"from": now}, "asserted_at": now})
-            manifest.append({"chunk_hash": chash, "index": idx, "locator": locator})
-
-        root = _sha("".join(m["chunk_hash"] for m in manifest).encode())
-        prior = sorted([v for v in versions if v.get("doc_id") == did], key=lambda v: v.get("version_no", 0))
-        cur = prior[-1] if prior else None
-        if cur and cur.get("root_hash") == root:
-            # SAME content — no new version. But REFRESH the manifest's locators in place (e.g. richer
-            # headings) so downstream (the app's nav) sees the current metadata without a content change.
-            if cur.get("chunks") != manifest:
-                cur["chunks"] = manifest
-                _call("/v1/write", {"scope": "knowledge.version", "id": cur["id"], "object": cur,
-                                    "valid_time": {"from": now}, "asserted_at": now})
-                print(f"  {did}: unchanged content (root {root[:22]}…) — refreshed manifest locators")
-            else:
-                print(f"  {did}: unchanged (root {root[:22]}…) — no new version")
-            # self-heal a stale 'failed'/'processing' status: the content IS chunked and current
-            if doc.get("status") != "chunked" or doc.get("error"):
-                doc["status"] = "chunked"; doc.pop("error", None); doc["current_version"] = cur["id"]
-                _call("/v1/write", {"scope": "knowledge.document", "id": doc["id"], "object": doc,
-                                    "valid_time": {"from": now}, "asserted_at": now})
-                print(f"  {did}: healed status → chunked")
-            continue
-
-        vno = (cur["version_no"] + 1) if cur else 1
-        vid = f"ds:{T}:knowledge/version/{did}-v{vno}"
-        _call("/v1/write", {"scope": "knowledge.version", "id": vid, "object": {
-            "schema": "knowledge.version", "id": vid, "doc_id": did, "version_no": vno, "root_hash": root,
-            "chunk_count": len(manifest), "chunks": manifest, "supersedes": cur["id"] if cur else None,
-            "created_at": now, "tenant": T}, "valid_time": {"from": now}, "asserted_at": now})
-
-        doc["current_version"] = vid; doc["status"] = "chunked"
-        _call("/v1/write", {"scope": "knowledge.document", "id": doc["id"], "object": doc,
-                            "valid_time": {"from": now}, "asserted_at": now})
-
-        prev_hashes = {c["chunk_hash"] for c in (cur.get("chunks", []) if cur else [])}
-        now_hashes = {m["chunk_hash"] for m in manifest}
-        shared = len(now_hashes & prev_hashes); new = len(now_hashes - prev_hashes)
-        share_note = f" · {shared} shared + {new} new vs v{cur['version_no']}" if cur else ""
-        anchors = [m["locator"].get("eid") or m["locator"].get("label") or "?" for m in manifest]
-        preview = ", ".join(anchors[:6]) + (f", …(+{len(anchors)-6})" if len(anchors) > 6 else "")
-        print(f"  {did} v{vno}: {len(manifest)} chunks · locator={'/'.join(sorted(kinds))} [{preview}]"
-              f" · root {root[:22]}…{share_note}")
+        try:
+            print("  " + chunk_document(doc), flush=True)
+        except Permanent as e:                                # retrying cannot fix it — mark the document failed
+            failed += 1
+            print("  %s: FAILED — %s" % (doc.get("doc_id"), e), flush=True)
+            try:
+                ctx.update(doc["id"], "knowledge.document", valid_from=_now(), asserted_at=_now(), status="failed", error="chunking: %s" % str(e)[:300])
+            except Reject as e2:
+                print("    (could not record the failure: %s)" % e2, flush=True)
+        except (Temporary, Reject) as e:                      # broker/network trouble — left for the next run
+            temporary += 1
+            print("  %s: will retry next run — %s" % (doc.get("doc_id"), str(e)[:200]), flush=True)
+    print("%s %s · %d document(s): %d ok, %d failed, %d to retry" % (ctx.component.id, ctx.component.version,
+          len(docs), len(docs) - failed - temporary, failed, temporary), flush=True)
+    if temporary and temporary == len(docs):
+        raise Temporary("every document hit a temporary error")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(driver.run())

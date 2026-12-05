@@ -1,5 +1,5 @@
 import sys
-sys.path.insert(0, "/Users/manishsv/Documents/Projects/Airawat/components/_common")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), ".."))  # this SDK, not a fixed checkout
 import aos
 from aos import Ctx, ctx, Reject
 
@@ -56,12 +56,15 @@ cx = aos._broker_ctx(lambda *a, **k: seen.append(a) or {"tenant": "t"}, {})
 tok = aos._current.set(cx)
 try:
     for name, fn in [("facts_x", lambda: ctx.facts_x("s", "t")), ("http", lambda: ctx.http("GET", "u")),
-                     ("embed", lambda: ctx.embed(["x"])), ("ensure_install", lambda: ctx.ensure_install("c"))]:
+                     ("ensure_install", lambda: ctx.ensure_install("c"))]:
         r = False
         try: fn()
         except Reject: r = True
         check(f"confined ctx.{name} → Reject", r)
     check("confined ctx.network_url is None", ctx.network_url is None)
+    # 0.1.0a4: embedding is no longer host-only — a confined component uses the broker's /v1/embed (metered there)
+    ctx.embed(["x"], kind="doc")
+    check("confined ctx.embed → broker /v1/embed", seen and seen[-1][1] == "/v1/embed")
 finally:
     aos._current.reset(tok)
 

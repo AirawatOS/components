@@ -7,11 +7,13 @@
 # changed chunks; unchanged chunks keep their hash → storage proportional to what changed (git-tree).
 component_id: ds:airawatdeveloper:engine/doc-chunk-version
 kind: engine
-version: 0.1.3   # 0.1.3: the run tenant from the broker when not set (a Studio sandbox Test); numbered clauses in scripts without letter case (Arabic …) are recognised — they fell back to character windows · 0.1.2: scheduled-safe — with no DOC_ID only documents without a current version ·   # 0.1.1: runs for any tenant (no kmc fallback); reads only its tenant's documents / versions
+version: 0.2.0   # 0.2.0: aos SDK (standard step 1) — fully paged, server-filtered reads (a 2000-version cap could re-mint v1 over an existing version); one failing document no longer stops the run (failed → marked, temporary → next run); status changes only its own fields on the latest record; produced_by provenance; model chosen by the gateway · 0.1.3: the run tenant from the broker when not set (a Studio sandbox Test); numbered clauses in scripts without letter case (Arabic …) are recognised — they fell back to character windows · 0.1.2: scheduled-safe — with no DOC_ID only documents without a current version ·   # 0.1.1: runs for any tenant (no kmc fallback); reads only its tenant's documents / versions
 provider: ds:airawat:developer
 display_name: Document Chunk + Merkle Version
 entrypoint: run.py
 confinement_min: L1
+runtime:
+  profile: standard                  # needs the aos SDK >= 0.1.0a4 in the runtime (ctx.query / update / component)
 reads: [knowledge.document, knowledge.version]
 writes: [knowledge.chunk, knowledge.version, knowledge.document]
 files: [get, put]

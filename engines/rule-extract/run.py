@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
-"""rule-extract engine: knowledge.document chunks → governance.rule PROPOSALS via the LLM (kimi-k3).
+"""rule-extract engine: knowledge.document chunks → governance.rule PROPOSALS via the platform's language model.
 
-The guideline→rule compiler — the bridge from the Knowledge track to the Rules track. Confined: reads the
-document's chunks and calls the broker /v1/complete (pluggable model gateway) to extract enforceable
-threshold rules, writing each as a governance.rule with status="proposed". Every proposal is CITED to the
-exact source chunk (chunk_hash — resolvable + tamper-evident via /v1/resolve-citation) and inherits the
-document's legal_force (a mandatory order ⇒ a mandatory rule). AI PROPOSES; a human approves before a rule
-goes live to the rules-evaluation engine. Fails loudly if no chat provider is configured (no synthetic rules).
+The guideline→rule compiler — the bridge from the Knowledge track to the Rules track. Confined: reads the document's
+sections and asks the model gateway to extract enforceable threshold rules, writing each as a governance.rule with
+status="proposed". Every proposal is CITED to the exact source section (chunk_hash — resolvable + tamper-evident) and
+inherits the document's legal_force. AI PROPOSES; a person approves before a rule goes live. A rule a person has
+reviewed is never overwritten. No synthetic rules: if no model answers, nothing is written.
+
+0.2.0 (standard step 1, ADR-0162): merges the Studio line (0.1.2–0.1.7) with the repository's 0.1.1 hold — rules are
+proposed only from a document whose text extraction is complete or whose partial extraction a person approved; all
+platform I/O through the aos SDK: fully paged, server-filtered reads (a 5,000-rule cap could hide an approved rule and
+reset it to 'proposed'; every chunk of every document was downloaded once per document); a reviewed rule is checked
+against its live record before any write; re-linking and progress change only their own fields; provenance names the
+real component and version; one document's failure no longer stops the others.
 """
-import json, os, re, urllib.request
+import json, os, re
 from datetime import datetime, timezone
 
-API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
-TOKEN = os.environ["RUN_TOKEN"]
-T = os.environ.get("WRITE_TENANT", "kmc")
-DOC_ID = os.environ.get("DOC_ID")   # a specific doc_id, or all docs when unset
-CID = "ds:airawat:engine/rule-extract"
+from aos import driver, ctx, Permanent, Temporary, Reject
 
-PROMPT = """You extract NORMATIVE RULES from an official document so a reviewer can approve them and, where they
+DOC_ID = os.environ.get("DOC_ID")   # a specific doc_id, or (scheduled) documents whose ingest request is 'indexed'
+REVIEWED = lambda r: bool(r) and (r.get("status") not in (None, "", "proposed") or r.get("approved_by") or r.get("reviewed_by"))
+
+
+PROMPT = """Answer IMMEDIATELY with the JSON array — do not deliberate at length; if unsure about a statement, leave it out.
+You extract NORMATIVE RULES from an official document so a reviewer can approve them and, where they
 are quantitative, a rules engine can enforce them. A normative rule is a threshold, requirement, prohibition, or
 permission the document ESTABLISHES — never a definition, heading, background, or mere description.
 
@@ -41,23 +48,24 @@ AQI bands to the CPCB PM2.5 breakpoints (Good 0-30, Satisfactory 31-60, Moderate
 Very Poor 121-250, Severe 250+). If the section states no enforceable rule, output []."""
 
 
-def _call(path, body, timeout=120):
-    # Retry transient broker errors (5xx / connection); 4xx (e.g. no provider) raise immediately so the
-    # caller can report it. The /v1/complete caller relies on that distinction.
-    import time as _t
-    for _a in range(4):
-        req = urllib.request.Request(API + path, data=json.dumps(body).encode(),
-            headers={"Content-Type": "application/json", "X-Run-Token": TOKEN}, method="POST")
+def _norm_value(op, val):
+    """governance.rule `value` is a LIST: exactly one number for > >= < <= == !=, exactly two (min, max) for between.
+    Numbers given as text ("1,500", "30") are read; anything else (wrong count, words) → None (not written)."""
+    vals = val if isinstance(val, list) else [val]
+    out = []
+    for x in vals:
+        if isinstance(x, bool):
+            return None
+        if isinstance(x, (int, float)):
+            out.append(x); continue
         try:
-            return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
-        except urllib.error.HTTPError as e:
-            if e.code >= 500 and _a < 3:
-                _t.sleep(1.5 * (_a + 1)); continue
-            raise
-        except urllib.error.URLError:
-            if _a < 3:
-                _t.sleep(1.5 * (_a + 1)); continue
-            raise
+            f = float(str(x).replace(",", "").strip())
+        except Exception:
+            return None
+        out.append(int(f) if f.is_integer() else f)
+    if op == "between":
+        return sorted(out) if len(out) == 2 else None
+    return out if len(out) == 1 else None
 
 
 def _slug(s):
@@ -85,107 +93,158 @@ def _section_label(loc):
 
 
 def eligible(doc):
-    """0.1.1: rules are proposed only from a document whose text extraction is complete, or whose partial extraction
-    a person has approved (extraction_quality.approved_by) — never from text with pages missing, unnoticed."""
+    """Rules are proposed only from a document whose text extraction is complete, or whose partial extraction a person
+    has approved (extraction_quality.approved_by) — never from text with pages missing, unnoticed (doc-ingest 0.2.5)."""
     q = doc.get("extraction_quality") or {}
     return not q.get("requires_review") or bool(q.get("approved_by"))
 
 
+def _mine(rows):
+    return [r for r in rows if str(r.get("id", "")).startswith("ds:%s:" % ctx.tenant)]
+
+
+def _now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def extract_document(doc, rq, cap):
+    """Re-link existing rules, then extract new proposals for uncovered sections. Returns (new, summary line)."""
+    T, now, did = ctx.tenant, _now(), doc["doc_id"]
+    cur = ctx.get(doc["current_version"], "knowledge.version") if doc.get("current_version") else None
+    if not cur:
+        return 0, "%s: no current version yet — doc-chunk-version runs first." % did
+    want = {c["chunk_hash"]: c.get("locator", {}) for c in cur.get("chunks", [])}
+    recs = {c["chunk_hash"]: c for c in _mine(ctx.query("knowledge.chunk", {"doc_id": did})) if c.get("chunk_hash") in want}
+    chunks = [recs[h] for h in want if h in recs and want[h].get("eid") != "front" and want[h].get("label") != "preamble"]
+    mine = _mine(ctx.query("governance.rule", {"source.doc": doc["id"]}))
+
+    # (1) RE-LINK existing rules to the current content by their stable eId (ADR-0057) — only the source pin moves.
+    eid2hash = {loc.get("eid"): h for h, loc in want.items() if loc.get("eid")}
+    relinked = 0
+    for r in mine:
+        src = dict(r.get("source") or {}); eid = src.get("eid")
+        if eid and eid in eid2hash and src.get("chunk_hash") != eid2hash[eid]:
+            src.update(chunk_hash=eid2hash[eid], doc_version=cur["id"])
+            ctx.update(r["id"], "governance.rule", valid_from=now, asserted_at=now, source=src)
+            relinked += 1
+
+    # (2) EXTRACT only for sections no rule covers yet (by eId, or by chunk_hash for sections without one).
+    covered = {e for e in ((r.get("source") or {}).get("eid") for r in mine) if e}
+    covered_h = {h for h in ((r.get("source") or {}).get("chunk_hash") for r in mine) if h}
+    todo = [c for c in chunks if c.get("locator", {}).get("eid") not in covered and c.get("chunk_hash") not in covered_h]
+    focus = [f.strip().lower() for f in ((rq or {}).get("focus") or os.environ.get("EXTRACT_FOCUS") or "").split(",") if f.strip()]
+    if (rq or {}).get("max_extract"):
+        cap = int(rq["max_extract"])
+    if focus:                                                 # the sections that mention the topic
+        hit = [c for c in todo if any(f in (c.get("text") or "").lower() for f in focus)]
+        print("  %s: %d of %d sections mention %s" % (did, len(hit), len(todo), focus))
+        todo = hit
+    if len(todo) > cap:
+        stride = len(todo) / cap
+        print("  %s: %d uncovered sections; sampling %d evenly (MAX_EXTRACT_CHUNKS)." % (did, len(todo), cap))
+        todo = [todo[int(i * stride)] for i in range(cap)]
+    n = skipped = kept = refused = 0; model = None
+    prov = ctx.component.provenance()
+    max_tokens = int(os.environ.get("EXTRACT_MAX_TOKENS") or 2500)
+    for ch in todo:
+        loc = ch.get("locator", {}); label = _section_label(loc); eid = loc.get("eid")
+        prompt = PROMPT.format(title=doc.get("title"), doc_class=doc.get("doc_class", "document"),
+                               issuer=doc.get("issuer"), force=doc.get("legal_force"), label=label, text=ch.get("text", ""))
+        try:
+            res = ctx.complete([{"role": "user", "content": prompt}], max_tokens=max_tokens)
+        except Permanent as e:                                # this section is refused (too large, content refused):
+            refused += 1                                      # skip it — the others still get their proposals
+            print("    %s: refused by the model — skipped (%s)" % (label[:60], str(e)[:100]), flush=True)
+            continue
+        except Reject as e:                                   # outage, or no chat provider / grant: retry next run
+            raise Temporary("the language model did not answer (%s) — configure a chat provider, or retry" % str(e)[:120])
+        model, receipt = res.get("model"), res.get("receipt")   # ADR-0058: the interaction receipt
+        items = _json_array(res.get("content", ""))
+        print("    %s: %d item(s) from the model%s" % (label[:60], len(items),
+              "" if (res.get("content") or "").strip() else " (no answer — budget spent reasoning)"), flush=True)
+        for i, r in enumerate(items):
+            if not isinstance(r, dict):
+                continue
+            rtype = (r.get("rule_type") or "").lower(); statement = (r.get("statement") or "").strip()
+            if rtype not in ("threshold", "requirement", "prohibition", "permission") or not statement:
+                continue
+            quant = r.get("operator") in (">", ">=", "<", "<=", "==", "!=", "between") and r.get("value") is not None and r.get("metric")
+            val = _norm_value(r.get("operator"), r.get("value")) if quant else None
+            if val is None:                                   # governance.rule needs metric + operator + value
+                skipped += 1; continue
+            subject = r.get("subject") or label
+            applies = _slug(r.get("applies_to")) or ("air.quality" if r.get("metric") == "pm25" else "document.norm")
+            rid = "extracted-%s-%s-%d" % (did, re.sub(r"[^a-z0-9]+", "-", str(eid or label).lower()).strip("-"), i)
+            oid = "ds:%s:governance/rule/%s" % (T, rid)
+            if REVIEWED(ctx.get(oid, "governance.rule")):     # the live record — a person's decision is kept
+                kept += 1; continue
+            obj = {"schema": "governance.rule", "id": oid, "rule_id": rid,
+                   "title": statement[:120], "statement": statement, "rule_type": rtype,
+                   "applies_to": applies, "subject": subject, "stage": subject,
+                   "metric": r.get("metric"), "operator": r.get("operator"), "value": val, "unit": r.get("unit"),
+                   "condition": r.get("condition"), "proposed_action": r.get("action") or "",
+                   "binding": doc.get("legal_force", "advisory"), "authority": doc.get("issuer"),
+                   "status": "proposed", "scope": {"jurisdiction": (doc.get("jurisdiction") or {}).get("level", "national")},
+                   "evaluable": True,
+                   "source": {"doc": doc["id"], "doc_class": doc.get("doc_class"), "chunk_hash": ch["chunk_hash"],
+                              "eid": eid, "uri": loc.get("uri"), "doc_version": cur["id"],
+                              "citation": "%s, %s" % (doc.get("title"), label), "derived_via": receipt},
+                   "produced_by": dict(prov, model=model), "tenant": T}
+            ctx.write({k: v for k, v in obj.items() if v is not None}, valid_from=now, asserted_at=now)
+            n += 1
+    if rq:                                                    # hand the request back to doc-ingest (it records 'done')
+        try:
+            live = ctx.get(rq["id"], "knowledge.ingest_request") or {}
+            if live.get("status") == "indexed":               # only if nobody moved it on meanwhile; counts from the live record
+                ctx.update(rq["id"], "knowledge.ingest_request", valid_from=now, asserted_at=now, status="rules_proposed", updated_at=now,
+                           counts=dict(live.get("counts") or {}, rules_extracted=n))
+            else:
+                print("  %s: request %s is now %r — left as it is" % (did, rq["id"], live.get("status")))
+        except Reject as e:                                   # best-effort — progress must never lose extracted rules
+            print("  %s: could not record progress on %s (%s) — the rules above were written" % (did, rq["id"], str(e)[:80]))
+    return n, ("%s: re-linked %d rule(s); extracted %d new (model %s); %d not quantitative; %d reviewed kept; "
+               "%d section(s) refused by the model; %d sections already covered." % (
+                   did, relinked, n, model, skipped, kept, refused, len(covered | covered_h)))
+
+
+@driver.main
 def main():
-    all_docs = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.document", "limit": 500}).get("results", [])]
-    targets = [d for d in all_docs if d.get("doc_id") == DOC_ID] if DOC_ID else all_docs   # DOC_ID scopes; unset = all
-    held = [d for d in targets if not eligible(d)]                                          # 0.1.1: extraction quality
-    for d in held:
-        print(f"  {d.get('doc_id')}: held — partial text extraction not yet approved (pages: "
-              f"{(d.get('extraction_quality') or {}).get('failed_pages') or (d.get('extraction_quality') or {}).get('unexpected_empty_pages')})")
-    targets = [d for d in targets if eligible(d)]
-    if not targets:
-        print(f"no knowledge.document{f' {DOC_ID!r}' if DOC_ID else ''}."); return 1
-    versions = [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.version", "limit": 3000}).get("results", [])]
-    all_rules = [r.get("object") or r for r in _call("/v1/query", {"scope": "governance.rule", "limit": 5000}).get("results", [])]
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if not ctx.tenant:
+        raise Permanent("no organisation for this run (the broker's /v1/context) — refusing to write")
+    reqs = {}
+    if DOC_ID:
+        targets = _mine(ctx.query("knowledge.document", {"doc_id": DOC_ID}))
+        if not targets:
+            raise Permanent("no knowledge.document %r" % DOC_ID)
+    else:                                                     # scheduled: documents whose ingest request is 'indexed'
+        for q in _mine(ctx.query("knowledge.ingest_request", {"status": "indexed"})):
+            if q.get("doc_id"):
+                reqs[q["doc_id"]] = q
+        targets = [d for did in reqs for d in _mine(ctx.query("knowledge.document", {"doc_id": did}))]
+        if not targets:
+            print("no indexed ingest requests waiting for norm extraction."); return 0
     cap = int(os.environ.get("MAX_EXTRACT_CHUNKS", "60"))
-    grand = 0
-
+    grand = held = failed = temporary = 0
     for doc in targets:
-        did = doc["doc_id"]
-        cur = next((v for v in versions if v.get("id") == doc.get("current_version")), None)
-        if not cur:
-            print(f"  {did}: no current version — run doc-chunk-version first."); continue
-        # the CURRENT version's chunks only (content-addressed store keeps every version; the manifest is truth)
-        want = {c["chunk_hash"]: c.get("locator", {}) for c in cur.get("chunks", [])}
-        recs = {c["chunk_hash"]: c for c in
-                [r.get("object") or r for r in _call("/v1/query", {"scope": "knowledge.chunk", "limit": 8000}).get("results", [])]
-                if c.get("doc_id") == did and c["chunk_hash"] in want}
-        chunks = [recs[h] for h in want if h in recs and want[h].get("eid") != "front" and want[h].get("label") != "preamble"]
-
-        # (1) RE-LINK existing rules to the CURRENT content by their stable eId (ADR-0057). A rule extracted
-        #     from §4.11.1 follows §4.11.1 across re-versioning — the eId is stable, only the chunk_hash (the
-        #     integrity pin) moves. This preserves APPROVED rules; nothing is re-extracted or duplicated.
-        eid2hash = {loc.get("eid"): h for h, loc in want.items() if loc.get("eid")}
-        mine = [r for r in all_rules if (r.get("source") or {}).get("doc") == doc["id"]]
-        relinked = 0
-        for r in mine:
-            src = r.get("source") or {}; eid = src.get("eid")
-            if eid and eid in eid2hash and src.get("chunk_hash") != eid2hash[eid]:
-                src["chunk_hash"] = eid2hash[eid]; src["doc_version"] = cur["id"]; r["source"] = src
-                _call("/v1/write", {"scope": "governance.rule", "id": r["id"], "object": r,
-                                    "valid_time": {"from": now}, "asserted_at": now})
-                relinked += 1
-
-        # (2) EXTRACT only for sections not already covered by a rule (idempotent — deterministic ids by eId,
-        #     so a re-run overwrites rather than duplicating; and we skip the LLM for already-covered sections).
-        covered = {e for e in ((r.get("source") or {}).get("eid") for r in mine) if e}
-        todo = [c for c in chunks if c.get("locator", {}).get("eid") not in covered]
-        if len(todo) > cap:
-            stride = len(todo) / cap
-            todo2 = [todo[int(i * stride)] for i in range(cap)]
-            print(f"  {did}: {len(todo)} uncovered sections; sampling {cap} evenly (MAX_EXTRACT_CHUNKS).")
-            todo = todo2
-        n = 0; model = None
-        for ch in todo:
-            loc = ch.get("locator", {}); label = _section_label(loc); eid = loc.get("eid")
-            prompt = PROMPT.format(title=doc.get("title"), doc_class=doc.get("doc_class", "document"),
-                                   issuer=doc.get("issuer"), force=doc.get("legal_force"),
-                                   label=label, text=ch.get("text", ""))
-            try:
-                res = _call("/v1/complete", {"messages": [{"role": "user", "content": prompt}]})
-            except urllib.error.HTTPError as e:
-                print(f"FAIL: /v1/complete → {e.code} (configure a chat provider + key)."); return 1
-            model = res.get("model"); receipt = res.get("receipt")   # ADR-0058: the LLM interaction receipt
-            for i, r in enumerate(_json_array(res.get("content", ""))):
-                rtype = (r.get("rule_type") or "").lower(); statement = (r.get("statement") or "").strip()
-                if rtype not in ("threshold", "requirement", "prohibition", "permission") or not statement:
-                    continue
-                quant = r.get("operator") and r.get("value") is not None
-                subject = r.get("subject") or label
-                applies = _slug(r.get("applies_to")) or ("air.quality" if r.get("metric") == "pm25" else "document.norm")
-                rid = f"extracted-{did}-{re.sub(r'[^a-z0-9]+', '-', str(eid or label).lower()).strip('-')}-{i}"  # deterministic by eId
-                obj = {"schema": "governance.rule", "id": f"ds:{T}:governance/rule/{rid}", "rule_id": rid,
-                       "title": statement[:120], "statement": statement, "rule_type": rtype,
-                       "applies_to": applies, "subject": subject, "stage": subject,
-                       "metric": r.get("metric"), "operator": r.get("operator") if quant else None,
-                       "value": r.get("value") if quant else None, "unit": r.get("unit"),
-                       "condition": r.get("condition"), "proposed_action": r.get("action") or "",
-                       "binding": doc.get("legal_force", "advisory"), "authority": doc.get("issuer"),
-                       "status": "proposed", "scope": {"jurisdiction": (doc.get("jurisdiction") or {}).get("level", "national")},
-                       "evaluable": bool(quant),
-                       "source": {"doc": doc["id"], "doc_class": doc.get("doc_class"), "chunk_hash": ch["chunk_hash"],
-                                  "eid": eid, "uri": loc.get("uri"), "doc_version": cur["id"],
-                                  "citation": f"{doc.get('title')}, {label}", "derived_via": receipt},
-                       "produced_by": {"component": CID, "model": model}, "tenant": T}
-                obj = {k: v for k, v in obj.items() if v is not None}   # omit unset optional fields (house rule R4)
-                _call("/v1/write", {"scope": "governance.rule", "id": obj["id"], "object": obj,
-                                    "valid_time": {"from": now}, "asserted_at": now})
-                n += 1
-        grand += n
-        print(f"  {did}: re-linked {relinked} existing rule(s) to current content; extracted {n} new "
-              f"(model {model}); {len(covered)} eIds already covered.")
-
-    print(f"rule-extract done: {grand} new PROPOSED rule(s) across {len(targets)} document(s). "
-          f"Rules cite a stable eId + chunk_hash → they re-link to content on every re-version. Awaiting approval.")
+        if not eligible(doc):
+            held += 1
+            q = doc.get("extraction_quality") or {}
+            print("  %s: held — partial text extraction not yet approved (pages: %s)" % (
+                doc.get("doc_id"), q.get("failed_pages") or q.get("unexpected_empty_pages")))
+            continue
+        try:
+            n, line = extract_document(doc, reqs.get(doc["doc_id"]), cap)
+            grand += n; print("  " + line, flush=True)
+        except Permanent as e:
+            failed += 1; print("  %s: FAILED — %s" % (doc.get("doc_id"), e), flush=True)
+        except (Temporary, Reject) as e:
+            temporary += 1; print("  %s: will retry next run — %s" % (doc.get("doc_id"), str(e)[:200]), flush=True)
+    print("%s %s · %d new PROPOSED rule(s) across %d document(s); %d held for review, %d failed, %d to retry." % (
+        ctx.component.id, ctx.component.version, grand, len(targets), held, failed, temporary))
+    if temporary and temporary == len(targets) - held:
+        raise Temporary("every document hit a temporary error")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(driver.run())

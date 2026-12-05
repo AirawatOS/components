@@ -1,5 +1,5 @@
 import sys, os, base64, hashlib, tempfile, time, json
-sys.path.insert(0, "/Users/manishsv/Documents/Projects/Airawat/components/_common")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), ".."))  # this SDK, not a fixed checkout
 import aos.oidc as oidc
 from aos.solution import BrokerBackend
 
