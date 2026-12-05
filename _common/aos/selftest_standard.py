@@ -1,0 +1,100 @@
+"""SDK standard step 1 (ADR-0162; 2026-12-05): ctx.query (server filter + every page), ctx.component, Permanent /
+Temporary with driver exit codes, fetch headers forwarded, ctx.embed over the broker. Run as a script: exit 0 = pass."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import aos
+from aos import Ctx, ctx, Permanent, Temporary, Reject
+
+ok = True
+def check(label, cond):
+    global ok; print(("  ✓ " if cond else "  ✗ ") + label); ok = ok and cond
+
+# a fake broker: 7 rows of knowledge.ingest_request, 3 per page; honours an equality filter
+ROWS = [{"id": "ds:u:knowledge/ingest_request/%d" % i, "schema": "knowledge.ingest_request",
+         "status": "pending" if i % 2 else "indexed"} for i in range(7)]
+seen = []
+def _req(method, path, payload=None, tries=4):
+    seen.append((method, path, payload))
+    if path == "/v1/query":
+        flt = payload.get("filter") or {}
+        rows = [r for r in ROWS if all(r.get(k) == v for k, v in flt.items())]
+        i = int(payload.get("cursor") or 0); n = 3
+        page = [{"id": r["id"], "object": r} for r in rows[i:i + n]]
+        return {"results": page, "next_cursor": str(i + n) if i + n < len(rows) else None}
+    if path == "/v1/embed":
+        return {"model": "bge-m3", "vectors": [[0.1, 0.2] for _ in payload["texts"]]}
+    if path == "/v1/complete":
+        return {"content": "[]", "model": "kimi-k3", "receipt": "rc-1"}
+    if path == "/v1/fetch":
+        return {"upstream_status": 201, "body": "{}", "headers": {}}
+    return {}
+
+print("[broker query]")
+cx = aos._broker_ctx(_req, {})
+tok = aos._current.set(cx)
+try:
+    allr = ctx.query("knowledge.ingest_request")
+    check("every page is followed (7 rows, page size 3)", len(allr) == 7)
+    pend = ctx.query("knowledge.ingest_request", {"status": "pending"})
+    check("the filter is sent to the platform", seen[-1][2].get("filter") == {"status": "pending"})
+    check("filtered result is correct (3 pending)", len(pend) == 3 and all(r["status"] == "pending" for r in pend))
+    check("rows are the objects, not envelopes", "object" not in pend[0] and pend[0]["schema"] == "knowledge.ingest_request")
+    check("a query records the READ scope", "knowledge.ingest_request" in aos.READS)
+    print("[broker embed]")
+    e = ctx.embed(["a", "b"], kind="doc")
+    check("embed calls /v1/embed with texts + kind", seen[-1][1] == "/v1/embed" and seen[-1][2] == {"texts": ["a", "b"], "kind": "doc"})
+    check("embed returns the model and one vector per text", e["model"] == "bge-m3" and len(e["vectors"]) == 2)
+    print("[broker complete]")
+    a = ctx.complete([{"role": "user", "content": "q"}], max_tokens=50)
+    check("complete returns the whole answer (model + receipt kept)", a.get("model") == "kimi-k3" and a.get("receipt") == "rc-1")
+    print("[broker fetch headers]")
+    ctx.fetch("https://sis.example/attendance", method="POST", body="{}", headers={"Idempotency-Key": "op-1"})
+    check("headers are forwarded (were dropped before)", seen[-1][2].get("headers") == {"Idempotency-Key": "op-1"})
+    ctx.fetch("https://sis.example/x")
+    check("no headers key when none are given", "headers" not in seen[-1][2])
+finally:
+    aos._current.reset(tok)
+
+print("[in-memory query]")
+store = {r["id"]: dict(r) for r in ROWS}
+mx = Ctx.in_memory(store, tenant="u")
+check("in-memory query filters the same way", len(mx.query("knowledge.ingest_request", {"status": "indexed"})) == 4)
+
+check("in-memory honours the kernel grammar (exists / in)",
+      len(mx.query("knowledge.ingest_request", {"missing": {"exists": False}, "status": {"in": ["pending"]}})) == 3)
+
+print("[update]")
+mx.write({"id": "ds:u:knowledge/document/a", "schema": "knowledge.document", "status": "acquired", "title": "A"})
+store["ds:u:knowledge/document/a"]["title"] = "A (renamed meanwhile)"          # another writer changed it
+mx.update("ds:u:knowledge/document/a", status="chunked", error=None)
+d = store["ds:u:knowledge/document/a"]
+check("update changes only the named fields of the latest version", d["status"] == "chunked" and d["title"] == "A (renamed meanwhile)")
+nf = False
+try:
+    mx.update("ds:u:knowledge/document/none", status="x")
+except Permanent:
+    nf = True
+check("update of a missing record is Permanent", nf)
+
+print("[component]")
+os.environ["AIROS_COMPONENT_ID"] = "ds:airawatdeveloper:engine/doc-chunk-version"; os.environ["AIROS_COMPONENT_VERSION"] = "0.2.0"
+check("ctx.component comes from the platform", mx.component.id.endswith("doc-chunk-version") and mx.component.version == "0.2.0")
+check("provenance() carries id + version", mx.component.provenance(run="r1") == {"component": "ds:airawatdeveloper:engine/doc-chunk-version", "version": "0.2.0", "run": "r1"})
+
+print("[driver exit codes]")
+check("Permanent and Temporary are Rejects", issubclass(Permanent, Reject) and issubclass(Temporary, Reject))
+orig = Ctx.from_broker
+Ctx.from_broker = classmethod(lambda cls, body=None: Ctx.in_memory({}, tenant="u"))
+def code(exc):
+    d = aos._Driver(); d.main(lambda: (_ for _ in ()).throw(exc))
+    try:
+        d.run(); return 0
+    except SystemExit as se:
+        return se.code
+try:
+    check("Permanent → exit 2", code(Permanent("no text")) == 2)
+    check("Temporary → exit 1", code(Temporary("busy")) == 1)
+finally:
+    Ctx.from_broker = orig
+
+print("RESULT:", "ALL PASS" if ok else "FAIL"); sys.exit(0 if ok else 1)

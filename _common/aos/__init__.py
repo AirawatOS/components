@@ -55,6 +55,76 @@ class Reject(Exception):
     """Raise to return a clean (None, message) to the host instead of a crash."""
 
 
+class Permanent(Reject):
+    """A failure retrying cannot fix — bad input, refused, not found. Standard step 1 (ADR-0162 C4): a driver that
+    raises it ends with exit code 2 and the reason; the work item should be marked failed, not retried."""
+
+
+class Temporary(Reject):
+    """A failure that may pass — the network, a busy service. A driver that raises it ends with exit code 1 and is
+    tried again on its next run (ADR-0162 C4)."""
+
+
+def _get_path(obj, path):
+    cur = obj
+    for seg in str(path).split("."):
+        if isinstance(cur, dict) and seg in cur:
+            cur = cur[seg]
+        else:
+            return None
+    return cur
+
+
+def _matches(obj, where):
+    """The kernel's filter grammar (PLAT-0003 §3, REG-QUERY), so an in-memory test filters exactly as the platform
+    does: {path: scalar} is equality; {path: {op: value}} with eq ne lt lte gt gte in contains exists prefix."""
+    for path, pred in (where or {}).items():
+        val = _get_path(obj, path)
+        for op, want in (pred.items() if isinstance(pred, dict) else [("eq", pred)]):
+            try:
+                ok = {"eq": lambda: val == want, "ne": lambda: val != want,
+                      "lt": lambda: val is not None and val < want, "lte": lambda: val is not None and val <= want,
+                      "gt": lambda: val is not None and val > want, "gte": lambda: val is not None and val >= want,
+                      "in": lambda: val in want, "exists": lambda: (val is not None) == bool(want),
+                      "contains": lambda: val is not None and want in val,
+                      "prefix": lambda: isinstance(val, str) and val.startswith(want)}[op]()
+            except KeyError:
+                raise Reject("unsupported query operator %r" % op)
+            except TypeError:
+                ok = False
+            if not ok:
+                return False
+    return True
+
+
+class _Component:
+    """The running component, as the platform started it (ADR-0162 A4) — never a constant in the component."""
+    def __init__(self):
+        meta = self._meta()
+        self.id = (os.environ.get("AIROS_COMPONENT_ID") or meta.get("component_id") or "").strip()
+        self.version = (os.environ.get("AIROS_COMPONENT_VERSION") or meta.get("version") or "").strip()
+
+    @staticmethod
+    def _meta():
+        """The meta.yaml beside the running entrypoint — what was certified — when the platform does not say."""
+        import re as _re, sys as _sys
+        try:
+            here = os.path.dirname(os.path.abspath(_sys.argv[0] or "run.py"))
+            with open(os.path.join(here, "meta.yaml"), encoding="utf-8") as fh:
+                txt = fh.read()
+            out = {}
+            for k in ("component_id", "version"):
+                m = _re.search(r"(?m)^%s:\s*([^\s#]+)" % k, txt)
+                if m:
+                    out[k] = m.group(1)
+            return out
+        except OSError:
+            return {}
+
+    def provenance(self, **extra):
+        return {"component": self.id, "version": self.version, **extra}
+
+
 def now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -100,7 +170,7 @@ class Query:
 class Ctx:
     def __init__(self, *, body=None, tenant=None, sub=None, claims=None,
                  kfind=None, kwrite=None, kget=None, ai=None, call=None, kbatch=None,
-                 fput=None, fget=None, ffetch=None, caps=None):
+                 fput=None, fget=None, ffetch=None, caps=None, kquery=None):
         self.body = body or {}
         self.tenant = tenant
         self.sub = sub
@@ -108,6 +178,7 @@ class Ctx:
         self._kfind, self._kwrite, self._kget = kfind, kwrite, kget
         self._ai, self._call, self._kbatch = ai, call, kbatch
         self._fput, self._fget, self._ffetch = fput, fget, ffetch
+        self._kquery = kquery            # standard step 1: server-filtered, paged reads
         self._caps = caps or {}          # host-only capabilities (kfind_x, http, network_url, embed, …)
 
     # --- adapters ---------------------------------------------------------------
@@ -142,6 +213,7 @@ class Ctx:
                 raise Reject(f"ctx.fetch: no offline fixture for {url} (seed Ctx.in_memory(fetches=...) in your test)")
             return r
         cx = cls(body=body, tenant=tenant,
+                 kquery=lambda s, w: [o for o in store.values() if o.get("schema") == s and _matches(o, w)],
                  kfind=lambda s: [o for o in store.values() if o.get("schema") == s],
                  kwrite=lambda i, o, **_env: store.__setitem__(i, o),
                  kget=lambda i, s=None: store.get(i),
@@ -160,13 +232,13 @@ class Ctx:
         api, tok = os.environ.get("AIRAWAT_API", ""), os.environ.get("RUN_TOKEN", "")
         hdr = {"Content-Type": "application/json", "X-Run-Token": tok}
 
-        def _req(method, path, payload=None, tries=4):
+        def _req(method, path, payload=None, tries=4, timeout=90):
             data = json.dumps(payload).encode() if payload is not None else None
             last = None
             for a in range(tries):
                 try:
                     req = urllib.request.Request(api + path, data=data, headers=hdr, method=method)
-                    with urllib.request.urlopen(req, timeout=90) as r:
+                    with urllib.request.urlopen(req, timeout=timeout) as r:
                         return json.loads(r.read() or b"{}")
                 except urllib.error.HTTPError as e:
                     if e.code in (502, 503, 504) and a < tries - 1:
@@ -184,6 +256,34 @@ class Ctx:
         rows = self._kfind(schema) or []
         q = Query(rows, schema)
         return q.where(where) if where else q
+
+    def query(self, schema, where=None):
+        """Every record of `schema` matching `where` — {field: value} equality, applied by the platform — following
+        every page (never a silent cap; ADR-0162 B1/B2). Returns a list. Prefer it to facts() for large types."""
+        READS.add(schema)
+        where = dict(where or {})
+        if self._kquery:
+            return list(self._kquery(schema, where))
+        rows = [r.get("object", r) if isinstance(r, dict) and isinstance(r.get("object"), dict) else r
+                for r in (self._kfind(schema) or [])]
+        return [r for r in rows if _matches(r, where)]
+
+    def update(self, oid, scope=None, **changes):
+        """Change only the named fields of the LATEST version of a record (ADR-0162 B4: never write back a whole record
+        read earlier — another writer may have changed it since). Re-reads, merges, writes; returns the record.
+        The kernel has no compare-and-set yet, so this narrows the window to one read→write; it does not close it."""
+        cur = self.get(oid, scope)
+        if not cur:
+            raise Permanent("update: %s not found" % oid)
+        cur = dict(cur); cur.update(changes)
+        for k in [k for k, v in changes.items() if v is None]:
+            cur.pop(k, None)                       # a None value removes the field
+        return self.write(cur)
+
+    @property
+    def component(self):
+        """`ctx.component.id` / `.version` / `.provenance()` — what the platform says is running."""
+        return _Component()
 
     def get(self, oid, scope=None):
         if not self._kget:
@@ -262,6 +362,16 @@ class Ctx:
         if not self._ai:
             raise Reject("ai() unavailable in this runtime")
         return self._ai(messages, max_tokens)
+
+    def complete(self, messages, max_tokens=900):
+        """Like ai(), but returns the whole answer as a dict: content, model, receipt, usage (when the runtime gives
+        them). Use it when the record must say which model answered (provenance, ADR-0058)."""
+        c = self._caps.get("complete")
+        if c is not None:
+            r = c(messages, max_tokens)
+            return r if isinstance(r, dict) else {"content": r}
+        r = self.ai(messages, max_tokens)
+        return r if isinstance(r, dict) else {"content": r}
 
     def call(self, engine_id, verb, payload):
         if not self._call:
@@ -454,6 +564,35 @@ def _broker_ctx(_req, body):
             if not cursor:
                 return rows
 
+    def kquery(scope, where):
+        """Server-filtered (equality) + keyset-paged read — every page, 500 at a time (standard step 1)."""
+        cursor = None
+        while True:
+            q = {"scope": scope, "schema": scope, "limit": 500}
+            if where:
+                q["filter"] = where
+            if cursor:
+                q["cursor"] = cursor
+            r = _req("POST", "/v1/query", q) or {}
+            for x in r.get("results", []):
+                yield x.get("object") if isinstance(x, dict) and isinstance(x.get("object"), dict) else x
+            cursor = r.get("next_cursor")
+            if not cursor:
+                return
+
+    def kcomplete(messages, max_tokens=900):
+        """The whole model answer — {content, model, receipt, usage, …} — for components that record which model
+        answered and the interaction receipt (ADR-0058). Reasoning models are slow: a longer timeout."""
+        body = {"messages": messages, "max_tokens": max_tokens}
+        try:
+            return _req("POST", "/v1/complete", body, timeout=180) or {}
+        except TypeError:                                  # a transport without a timeout parameter
+            return _req("POST", "/v1/complete", body) or {}
+
+    def kembed(texts, kind="query"):
+        """The platform's embedding model (/v1/embed) — returns {model, vectors, …} as the broker sends it."""
+        return _req("POST", "/v1/embed", {"texts": list(texts), "kind": kind}) or {}
+
     def kwrite(oid, obj, valid_time=None, asserted_at=None):
         body = {"scope": obj.get("schema") or _scope_from_id(oid), "id": oid, "object": obj}
         if valid_time is not None:                         # bitemporal ASSERTION window {from,to?}
@@ -496,11 +635,13 @@ def _broker_ctx(_req, body):
             payload["body"] = body_
         if inject:
             payload["inject"] = inject          # {"name": "<secret>"} — broker injects; component never sees the value
+        if headers:
+            payload["headers"] = dict(headers)  # standard step 1: e.g. Idempotency-Key, Content-Type (were dropped)
         return _req("POST", "/v1/fetch", payload) or {}
 
     tenant = (_req("GET", "/v1/context") or {}).get("tenant") if body is None else None
     return Ctx(body=body, tenant=tenant, kfind=kfind, kwrite=kwrite, kget=kget, kbatch=kbatch,
-               ai=ai, fput=fput, fget=fget, ffetch=ffetch)
+               ai=ai, fput=fput, fget=fget, ffetch=ffetch, kquery=kquery, caps={"embed": kembed, "complete": kcomplete})
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -597,10 +738,15 @@ class _Driver:
         """Called from `if __name__ == '__main__'`. Builds the broker-backed ctx once."""
         if not self._main:
             raise Reject("no @driver.main registered")
+        import sys as _sys
         cx = Ctx.from_broker()
         token = _current.set(cx)
         try:
             return self._main()
+        except Permanent as e:                         # standard step 1: retrying cannot fix it
+            print("PERMANENT: %s" % e, flush=True); _sys.exit(2)
+        except Temporary as e:                         # tried again on the next run
+            print("TEMPORARY: %s" % e, flush=True); _sys.exit(1)
         finally:
             _current.reset(token)
 
