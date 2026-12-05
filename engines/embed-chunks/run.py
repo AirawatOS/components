@@ -78,12 +78,16 @@ def main():
         try:
             model, dim, vecs = _embed([c["text"] for c in batch])
             pairs = list(zip(batch, vecs))
+        except Temporary:                                     # outage (timeouts / 5xx after retries): stop, retry next run
+            raise
         except Reject as e:                                   # refused batch → one at a time, so one bad section can't block the rest
             print("  batch refused (%s) — embedding its %d section(s) one at a time" % (str(e)[:80], len(batch)), flush=True)
             pairs, model = [], current
             for c in batch:
                 try:
                     m1, dim, v1 = _embed([c["text"]])
+                except Temporary:
+                    raise
                 except Reject as e1:
                     refused += 1
                     print("  skipped section %s (%d chars): %s" % (str(c.get("chunk_hash"))[:22], len(c["text"]), str(e1)[:80]))
@@ -93,11 +97,13 @@ def main():
                 pairs.append((c, v1[0]))
         if model != current:                                  # model changed mid-run, or a fallback answered
             raise Temporary("the gateway answered with %r instead of %r — retry later" % (model, current))
-        for c, vec in pairs:
-            eid = "ds:%s:knowledge/embedding/%s-%s" % (ctx.tenant, c["chunk_hash"].split(":")[1][:16], model)
-            ctx.write({"schema": "knowledge.embedding", "id": eid, "chunk_hash": c["chunk_hash"], "doc_id": c.get("doc_id"),
-                       "model": model, "dim": dim, "vector": vec, "tenant": ctx.tenant, "produced_by": prov})
-            n += 1
+        rows = [{"schema": "knowledge.embedding",
+                 "id": "ds:%s:knowledge/embedding/%s-%s" % (ctx.tenant, c["chunk_hash"].split(":")[1][:16], model),
+                 "chunk_hash": c["chunk_hash"], "doc_id": c.get("doc_id"), "model": model, "dim": dim, "vector": vec,
+                 "tenant": ctx.tenant, "produced_by": prov} for c, vec in pairs]
+        if rows:
+            ctx.write_many(rows)                              # one batch write per embedding batch
+        n += len(rows)
         print("  embedded %d/%d …" % (min(i + BATCH, len(todo)), len(todo)), flush=True)
     print("%s %s · embedded %d new chunk(s) with %r (dim %s); %d refused, %d without text." % (
         ctx.component.id, ctx.component.version, n, current, dim, refused, len(no_text)))

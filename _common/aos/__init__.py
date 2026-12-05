@@ -70,6 +70,8 @@ def _get_path(obj, path):
     for seg in str(path).split("."):
         if isinstance(cur, dict) and seg in cur:
             cur = cur[seg]
+        elif isinstance(cur, list) and seg.lstrip("-").isdigit() and int(seg) < len(cur):
+            cur = cur[int(seg)]                     # as the kernel's get_path
         else:
             return None
     return cur
@@ -85,8 +87,8 @@ def _matches(obj, where):
                 ok = {"eq": lambda: val == want, "ne": lambda: val != want,
                       "lt": lambda: val is not None and val < want, "lte": lambda: val is not None and val <= want,
                       "gt": lambda: val is not None and val > want, "gte": lambda: val is not None and val >= want,
-                      "in": lambda: val in want, "exists": lambda: (val is not None) == bool(want),
-                      "contains": lambda: val is not None and want in val,
+                      "in": lambda: val in (want or []), "exists": lambda: (val is not None) == bool(want),
+                      "contains": lambda: isinstance(val, (list, str)) and want in val,
                       "prefix": lambda: isinstance(val, str) and val.startswith(want)}[op]()
             except KeyError:
                 raise Reject("unsupported query operator %r" % op)
@@ -204,7 +206,8 @@ class Ctx:
         store = store if store is not None else {}
         import copy as _copy
         _cp = _copy.deepcopy                        # records go in and come out as copies — like the real platform,
-        blobs = {}                                  # so a test can tell a fresh read from a stale one                                  # content-addressed blob store — same seam a driver runs live
+        blobs = {}                                  # so a test can tell a fresh read from a stale one; blobs = the
+                                                    # content-addressed file store, same seam a driver runs live
         def _fput(b):
             fid = "sha2-256:" + hashlib.sha256(b).hexdigest()   # digest IS the id (write-once + dedup)
             blobs[fid] = b
@@ -286,22 +289,26 @@ class Ctx:
                 for r in (self._kfind(schema) or [])]
         return [r for r in rows if _matches(r, where)]
 
-    def update(self, oid, scope=None, **changes):
+    def update(self, oid, scope=None, /, *, valid_from=None, asserted_at=None, **changes):
         """Change only the named fields of the LATEST version of a record (ADR-0162 B4: never write back a whole record
-        read earlier — another writer may have changed it since). Re-reads, merges, writes; returns the record.
+        read earlier — another writer may have changed it since). Re-reads, merges, writes; returns the record. A None
+        value removes the field. Pass valid_from (and asserted_at) for a record kept as a bitemporal assertion — the
+        kernel keeps its original valid-from; without it the record is written as a latest-wins entity.
         The kernel has no compare-and-set yet, so this narrows the window to one read→write; it does not close it."""
         cur = self.get(oid, scope)
         if not cur:
             raise Permanent("update: %s not found" % oid)
         cur = dict(cur); cur.update(changes)
         for k in [k for k, v in changes.items() if v is None]:
-            cur.pop(k, None)                       # a None value removes the field
-        return self.write(cur)
+            cur.pop(k, None)
+        return self.write(cur, valid_from=valid_from, asserted_at=asserted_at)
 
     @property
     def component(self):
-        """`ctx.component.id` / `.version` / `.provenance()` — what the platform says is running."""
-        return _Component()
+        """`ctx.component.id` / `.version` / `.provenance()` — what the platform says is running (read once)."""
+        if getattr(self, "_component", None) is None:
+            self._component = _Component()
+        return self._component
 
     def get(self, oid, scope=None):
         if not self._kget:
@@ -583,7 +590,9 @@ def _broker_ctx(_req, body):
                 return rows
 
     def kquery(scope, where):
-        """Server-filtered (equality) + keyset-paged read — every page, 500 at a time (standard step 1)."""
+        """Server-filtered (the kernel's grammar) + keyset-paged read — every page (500 rows; 5,000 when filtered).
+        If the kernel answers a cursor with an empty page, it lost its place (a filtered page's last row stopped
+        matching between calls): that is raised as Temporary, never returned as a silently short result."""
         cursor = None
         while True:
             # filtered: one large page — the kernel loads the whole filtered set per page anyway, and its filtered cursor
@@ -594,6 +603,9 @@ def _broker_ctx(_req, body):
             if cursor:
                 q["cursor"] = cursor
             r = _req("POST", "/v1/query", q) or {}
+            if cursor and not r.get("results"):
+                raise Temporary("query %s: the platform lost its paging position (records changed between pages) — "
+                                "retry" % scope)
             for x in r.get("results", []):
                 yield x.get("object") if isinstance(x, dict) and isinstance(x.get("object"), dict) else x
             cursor = r.get("next_cursor")
@@ -604,14 +616,18 @@ def _broker_ctx(_req, body):
         """The whole model answer — {content, model, receipt, usage, …} — for components that record which model
         answered and the interaction receipt (ADR-0058). Reasoning models are slow: a longer timeout."""
         body = {"messages": messages, "max_tokens": max_tokens}
-        try:
-            return _req("POST", "/v1/complete", body, timeout=180) or {}
+        try:                                               # not retried: a retry may bill the same completion again
+            return _req("POST", "/v1/complete", body, timeout=180, retry=False) or {}
         except TypeError:                                  # a transport without a timeout parameter
             return _req("POST", "/v1/complete", body) or {}
 
     def kembed(texts, kind="query"):
         """The platform's embedding model (/v1/embed) — returns {model, vectors, …} as the broker sends it."""
-        return _req("POST", "/v1/embed", {"texts": list(texts), "kind": kind}) or {}
+        body = {"texts": list(texts), "kind": kind}
+        try:
+            return _req("POST", "/v1/embed", body, timeout=120) or {}
+        except TypeError:                                  # a transport without a timeout parameter
+            return _req("POST", "/v1/embed", body) or {}
 
     def kwrite(oid, obj, valid_time=None, asserted_at=None):
         body = {"scope": obj.get("schema") or _scope_from_id(oid), "id": oid, "object": obj}
@@ -763,16 +779,18 @@ class _Driver:
         if not self._main:
             raise Reject("no @driver.main registered")
         import sys as _sys
-        cx = Ctx.from_broker()
-        token = _current.set(cx)
+        token = None
         try:
+            cx = Ctx.from_broker()                     # GET /v1/context — its failures are classified too
+            token = _current.set(cx)
             return self._main()
         except Permanent as e:                         # standard step 1: retrying cannot fix it
             print("PERMANENT: %s" % e, flush=True); _sys.exit(2)
         except Temporary as e:                         # tried again on the next run
             print("TEMPORARY: %s" % e, flush=True); _sys.exit(1)
         finally:
-            _current.reset(token)
+            if token is not None:
+                _current.reset(token)
 
     def run_local(self, store=None, tenant="you-dev"):
         """`aos test` path: run the driver against an in-memory registry (no live services).

@@ -328,10 +328,10 @@ def chunk_document(doc):
     if cur and cur.get("root_hash") == root:
         note = "unchanged (root %s…)" % root[:22]
         if cur.get("chunks") != manifest:                     # same content — refresh locators (e.g. headings)
-            ctx.update(cur["id"], "knowledge.version", chunks=manifest)
+            ctx.update(cur["id"], "knowledge.version", valid_from=now, asserted_at=now, chunks=manifest)
             note += " — refreshed manifest locators"
         if doc.get("status") != "chunked" or doc.get("error") or doc.get("current_version") != cur["id"]:
-            ctx.update(doc["id"], "knowledge.document", status="chunked", error=None, current_version=cur["id"])
+            ctx.update(doc["id"], "knowledge.document", valid_from=now, asserted_at=now, status="chunked", error=None, current_version=cur["id"])
             note += " — status → chunked"
         return "%s: %s" % (did, note)
 
@@ -342,7 +342,7 @@ def chunk_document(doc):
     ctx.write({"schema": "knowledge.version", "id": vid, "doc_id": did, "version_no": vno, "root_hash": root,
                "chunk_count": len(manifest), "chunks": manifest, "supersedes": cur["id"] if cur else None,
                "created_at": now, "tenant": T, "produced_by": prov}, valid_from=now, asserted_at=now)
-    ctx.update(doc["id"], "knowledge.document", current_version=vid, status="chunked", error=None)
+    ctx.update(doc["id"], "knowledge.document", valid_from=now, asserted_at=now, current_version=vid, status="chunked", error=None)
 
     prev_hashes = {c["chunk_hash"] for c in (cur.get("chunks", []) if cur else [])}
     now_hashes = {m["chunk_hash"] for m in manifest}
@@ -378,7 +378,7 @@ def main():
             failed += 1
             print("  %s: FAILED — %s" % (doc.get("doc_id"), e), flush=True)
             try:
-                ctx.update(doc["id"], "knowledge.document", status="failed", error="chunking: %s" % str(e)[:300])
+                ctx.update(doc["id"], "knowledge.document", valid_from=_now(), asserted_at=_now(), status="failed", error="chunking: %s" % str(e)[:300])
             except Reject as e2:
                 print("    (could not record the failure: %s)" % e2, flush=True)
         except (Temporary, Reject) as e:                      # broker/network trouble — left for the next run

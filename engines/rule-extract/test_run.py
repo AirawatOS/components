@@ -91,6 +91,19 @@ class Tests(unittest.TestCase):
         R.main()
         self.assertEqual(self.store[rid]["status"], "retired")
 
+    def test_a_section_the_model_refuses_is_skipped_not_retried_forever(self):
+        from aos import Permanent
+        self.document(eids=("chp_1__sec_1-1", "chp_1__sec_1-2"))
+        real = self.model.__call__
+        def refuse_first(messages, max_tokens=900):
+            if "Clause 0" in messages[0]["content"]:
+                raise Permanent("broker POST /v1/complete → 400: prompt too large")
+            return real(messages, max_tokens)
+        self.cx._caps["complete"] = refuse_first
+        R.main()
+        self.assertEqual([r["source"]["eid"] for r in self.rules()], ["chp_1__sec_1-2"])
+        self.assertEqual(self.store["ds:uni:knowledge/ingest_request/rules"]["status"], "rules_proposed")
+
     def test_partial_extraction_held_until_approved(self):
         self.document(quality={"status": "partial", "requires_review": True, "failed_pages": [3]})
         R.main()

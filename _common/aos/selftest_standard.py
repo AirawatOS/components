@@ -103,8 +103,21 @@ try:
     cx = _ctx({"/v1/fetch": [504]})
     _raises(lambda: cx.fetch("https://sis.example/attendance"))
     check("a GET fetch is retried", calls.count("/v1/fetch") == 4)
-    cx = _ctx({"/v1/query": [{"results": [], "next_cursor": None}]})
-    del calls[:]; cx.query("knowledge.chunk", {"doc_id": "a"})
+    cx = _ctx({"/v1/query": [{"results": [{"id": "ds:u:k/1", "object": {"id": "ds:u:k/1"}}], "next_cursor": "c1"},
+                             {"results": [], "next_cursor": None}]})
+    check("an empty page after a cursor (kernel lost its place) → Temporary, not a short result",
+          _raises(lambda: cx.query("knowledge.chunk", {"doc_id": "a"})) is _T)
+    del calls[:]
+    cx = _ctx({"/v1/complete": [503]})
+    _raises(lambda: cx.complete([{"role": "user", "content": "q"}]))
+    check("a model completion is not retried (a retry may bill again)", calls.count("/v1/complete") == 1)
+    urllib.request.urlopen = _net({"/v1/context": [503]})
+    d = aos._Driver(); d.main(lambda: 0)
+    try:
+        d.run(); code_ = 0
+    except SystemExit as se:
+        code_ = se.code
+    check("broker down at start → TEMPORARY exit 1 (not a traceback)", code_ == 1)
 finally:
     urllib.request.urlopen, aos.time.sleep = _real_urlopen, _real_sleep
 
@@ -116,6 +129,7 @@ check("in-memory query filters the same way", len(mx.query("knowledge.ingest_req
 check("in-memory honours the kernel grammar (exists / in)",
       len(mx.query("knowledge.ingest_request", {"missing": {"exists": False}, "status": {"in": ["pending"]}})) == 3)
 
+check("in-memory paths index lists, as the kernel's", len(mx.query("knowledge.ingest_request", {"id": {"prefix": "ds:u:"}})) == 7)
 print("[update]")
 mx.write({"id": "ds:u:knowledge/document/a", "schema": "knowledge.document", "status": "acquired", "title": "A"})
 store["ds:u:knowledge/document/a"]["title"] = "A (renamed meanwhile)"          # another writer changed it
@@ -128,6 +142,15 @@ try:
 except Permanent:
     nf = True
 check("update of a missing record is Permanent", nf)
+mx.write({"id": "ds:u:governance/rule/r", "schema": "governance.rule", "scope": {"jurisdiction": "national"}})
+mx.update("ds:u:governance/rule/r", "governance.rule", scope={"jurisdiction": "state"})
+check("a field called 'scope' can be updated", store["ds:u:governance/rule/r"]["scope"] == {"jurisdiction": "state"})
+seen_vt = []
+_kw = mx._kwrite
+mx._kwrite = lambda i, o, valid_time=None, asserted_at=None: (seen_vt.append(valid_time), _kw(i, o))[1]
+mx.update("ds:u:governance/rule/r", "governance.rule", valid_from="2026-12-05T00:00:00Z", status="proposed")
+check("update carries the time window (stays a bitemporal assertion)", seen_vt[-1] == {"from": "2026-12-05T00:00:00Z"})
+mx._kwrite = _kw
 
 print("[component]")
 os.environ["AIROS_COMPONENT_ID"] = "ds:airawatdeveloper:engine/doc-chunk-version"; os.environ["AIROS_COMPONENT_VERSION"] = "0.2.0"

@@ -71,6 +71,29 @@ class Tests(unittest.TestCase):
         R.main()
         self.assertEqual(sorted(e["chunk_hash"][9:10] for e in self.embeddings()), ["a", "c"])
 
+    def test_an_outage_stops_the_run_and_is_not_counted_as_refusals(self):
+        for h in "abc":
+            self.chunk(h)
+        probe = [True]
+        def outage(texts, kind="query"):
+            if probe:
+                probe.pop(); return {"model": "bge-m3", "dim": 2, "vectors": [[1.0, 1.0]]}
+            raise Temporary("broker POST /v1/embed failed: TimeoutError")
+        self.cx._caps["embed"] = outage
+        with self.assertRaises(Temporary):
+            R.main()
+        self.assertEqual(self.embeddings(), [])
+
+    def test_vectors_are_written_in_batches(self):
+        R.BATCH = 4
+        for i in range(8):
+            self.chunk("%02d" % i, "t%d" % i)
+        writes = []
+        real = self.cx._kbatch
+        self.cx._kbatch = lambda entries, asserted_at=None: (writes.append(len(entries)), real(entries, asserted_at))[1]
+        R.main()
+        self.assertEqual(writes, [4, 4])
+
     def test_text_from_the_file_store_or_skipped(self):
         h = self.cx.file.put(b"stored text")
         self.store["ds:uni:knowledge/chunk/s"] = {"schema": "knowledge.chunk", "id": "ds:uni:knowledge/chunk/s", "chunk_hash": h, "doc_id": "d"}

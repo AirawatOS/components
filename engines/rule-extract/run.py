@@ -125,7 +125,7 @@ def extract_document(doc, rq, cap):
         src = dict(r.get("source") or {}); eid = src.get("eid")
         if eid and eid in eid2hash and src.get("chunk_hash") != eid2hash[eid]:
             src.update(chunk_hash=eid2hash[eid], doc_version=cur["id"])
-            ctx.update(r["id"], "governance.rule", source=src)
+            ctx.update(r["id"], "governance.rule", valid_from=now, asserted_at=now, source=src)
             relinked += 1
 
     # (2) EXTRACT only for sections no rule covers yet (by eId, or by chunk_hash for sections without one).
@@ -143,7 +143,8 @@ def extract_document(doc, rq, cap):
         stride = len(todo) / cap
         print("  %s: %d uncovered sections; sampling %d evenly (MAX_EXTRACT_CHUNKS)." % (did, len(todo), cap))
         todo = [todo[int(i * stride)] for i in range(cap)]
-    n = skipped = kept = 0; model = None
+    n = skipped = kept = refused = 0; model = None
+    prov = ctx.component.provenance()
     max_tokens = int(os.environ.get("EXTRACT_MAX_TOKENS") or 2500)
     for ch in todo:
         loc = ch.get("locator", {}); label = _section_label(loc); eid = loc.get("eid")
@@ -151,7 +152,11 @@ def extract_document(doc, rq, cap):
                                issuer=doc.get("issuer"), force=doc.get("legal_force"), label=label, text=ch.get("text", ""))
         try:
             res = ctx.complete([{"role": "user", "content": prompt}], max_tokens=max_tokens)
-        except Reject as e:
+        except Permanent as e:                                # this section is refused (too large, content refused):
+            refused += 1                                      # skip it — the others still get their proposals
+            print("    %s: refused by the model — skipped (%s)" % (label[:60], str(e)[:100]), flush=True)
+            continue
+        except Reject as e:                                   # outage, or no chat provider / grant: retry next run
             raise Temporary("the language model did not answer (%s) — configure a chat provider, or retry" % str(e)[:120])
         model, receipt = res.get("model"), res.get("receipt")   # ADR-0058: the interaction receipt
         items = _json_array(res.get("content", ""))
@@ -184,21 +189,22 @@ def extract_document(doc, rq, cap):
                    "source": {"doc": doc["id"], "doc_class": doc.get("doc_class"), "chunk_hash": ch["chunk_hash"],
                               "eid": eid, "uri": loc.get("uri"), "doc_version": cur["id"],
                               "citation": "%s, %s" % (doc.get("title"), label), "derived_via": receipt},
-                   "produced_by": dict(ctx.component.provenance(), model=model), "tenant": T}
+                   "produced_by": dict(prov, model=model), "tenant": T}
             ctx.write({k: v for k, v in obj.items() if v is not None}, valid_from=now, asserted_at=now)
             n += 1
     if rq:                                                    # hand the request back to doc-ingest (it records 'done')
         try:
             live = ctx.get(rq["id"], "knowledge.ingest_request") or {}
             if live.get("status") == "indexed":               # only if nobody moved it on meanwhile; counts from the live record
-                ctx.update(rq["id"], "knowledge.ingest_request", status="rules_proposed", updated_at=now,
+                ctx.update(rq["id"], "knowledge.ingest_request", valid_from=now, asserted_at=now, status="rules_proposed", updated_at=now,
                            counts=dict(live.get("counts") or {}, rules_extracted=n))
             else:
                 print("  %s: request %s is now %r — left as it is" % (did, rq["id"], live.get("status")))
         except Reject as e:                                   # best-effort — progress must never lose extracted rules
             print("  %s: could not record progress on %s (%s) — the rules above were written" % (did, rq["id"], str(e)[:80]))
     return n, ("%s: re-linked %d rule(s); extracted %d new (model %s); %d not quantitative; %d reviewed kept; "
-               "%d sections already covered." % (did, relinked, n, model, skipped, kept, len(covered | covered_h)))
+               "%d section(s) refused by the model; %d sections already covered." % (
+                   did, relinked, n, model, skipped, kept, refused, len(covered | covered_h)))
 
 
 @driver.main
