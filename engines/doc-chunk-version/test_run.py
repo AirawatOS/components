@@ -56,6 +56,21 @@ class Tests(Base):
         self.run_once()
         self.assertEqual(self.versions("done"), [])
 
+    def test_failed_document_is_not_retried_by_the_schedule_but_can_be_named(self):
+        bad = self.doc("broken", None, blob="sha2-256:" + "0" * 64)
+        self.run_once()
+        self.assertEqual(self.store[bad]["status"], "failed")
+        seen = []
+        real = R.chunk_document
+        R.chunk_document = lambda d: (seen.append(d["doc_id"]), real(d))[1]
+        try:
+            self.run_once()                                  # scheduled: skipped
+            self.assertEqual(seen, [])
+            R.ONLY_DOC = "broken"; self.run_once()           # named explicitly: tried again
+            self.assertEqual(seen, ["broken"])
+        finally:
+            R.chunk_document = real; R.ONLY_DOC = None
+
     def test_rerun_same_content_mints_no_new_version(self):
         did = self.doc("rules", NUMBERED)
         self.run_once()

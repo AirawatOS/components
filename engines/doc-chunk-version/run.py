@@ -361,7 +361,9 @@ def main():
     import time as _t
     docs = []
     for _ in range(6):                                        # a just-acquired DOC_ID may lag query visibility
-        where = {"doc_id": ONLY_DOC} if ONLY_DOC else {"current_version": {"exists": False}}
+        # scheduled: documents without a version that have not failed — a failed one returns when doc-ingest
+        # re-imports it (new status), or when it is named with DOC_ID
+        where = {"doc_id": ONLY_DOC} if ONLY_DOC else {"current_version": {"exists": False}, "status": {"ne": "failed"}}
         docs = [d for d in ctx.query("knowledge.document", where) if str(d.get("id", "")).startswith("ds:%s:" % ctx.tenant)]
         if docs or not ONLY_DOC:
             break

@@ -53,7 +53,9 @@ def main():
     current, dim, _ = _embed(["probe"])                       # which model is current right now
     if not current or current.startswith("bow-hash"):
         raise Temporary("the embedding model is unavailable (got %r) — not writing fallback vectors" % (current or "nothing"))
-    have = {(e.get("chunk_hash"), e.get("model")) for e in _mine(ctx.query("knowledge.embedding", {"model": current}))}
+    # No filter on purpose: an unfiltered query takes the kernel's database fast path; a filtered one loads every
+    # stored vector into the kernel for each page. (Platform gap: filter push-down + field selection in /v1/query.)
+    have = {(e.get("chunk_hash"), e.get("model")) for e in _mine(ctx.query("knowledge.embedding"))}
     todo, stale = plan(chunks, have, current)
     if not todo:
         print("all %d chunk(s) already embedded with %r." % (len(chunks), current)); return 0

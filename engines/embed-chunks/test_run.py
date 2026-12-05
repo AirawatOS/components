@@ -83,13 +83,13 @@ class Tests(unittest.TestCase):
         R.main()
         self.assertEqual(len(self.embeddings()), 1)
 
-    def test_reads_only_the_current_models_embeddings(self):
+    def test_embeddings_query_uses_the_kernels_fast_path(self):
         self.chunk("a"); R.main()
         seen = []
         real = self.cx.query
         self.cx.query = lambda s, w=None: (seen.append((s, w)), real(s, w))[1]
         R.main()
-        self.assertIn(("knowledge.embedding", {"model": "bge-m3"}), seen)
+        self.assertIn(("knowledge.embedding", None), seen)        # unfiltered → database fast path
 
 
 if __name__ == "__main__":
