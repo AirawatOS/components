@@ -8,6 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIM = os.environ.get("SIM_DIR") or os.path.join(HERE, "../../../sim-wt/services/sim-systems")
+if not os.path.isfile(os.path.join(SIM, "app.py")):                 # the simulator lives in the airawatos repo
+    print("SKIP: sim-systems not found — set SIM_DIR to airawatos/services/sim-systems"); sys.exit(0)
 def free():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0)); return s.getsockname()[1]

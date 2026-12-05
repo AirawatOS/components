@@ -2,6 +2,8 @@ name: components-unit
 
 # Layer 1 merge — the required pull-request check for this repository (CONTRIBUTING.md § Verification tiers, Tier 1):
 # its OWN unit tests, hermetic (no stack, no secrets). The full `make verify` stays a local pre-merge requirement.
+# Drivers that talk to a system of record (record-sync, operation-runner) are tested against the simulated systems
+# (airawatos services/sim-systems, ADR-0161), checked out read-only below; without it those tests report SKIP.
 # ML components are not unit-tested here: they run in components/runtimes/modeling (parity_check.py).
 on:
   push:
@@ -18,12 +20,18 @@ jobs:
           python-version: "3.11"      # matches the service images
           cache: pip
       - run: pip install pyyaml==6.0.3     # the aos SDK's only dependency (_common/pyproject.toml)
+      - name: Simulated systems the system-of-record drivers are tested against (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: AirawatOS/airawatos
+          path: _sim
+          sparse-checkout: services/sim-systems
       - name: Unit tests (every tracked test file, each run as a script — exit 0 = pass)
         run: |
           fail=0
           for f in $(git ls-files | grep -E '(^|/)(test|selftest)_[^/]*\.py$'); do
             echo "::group::$f"
-            (cd "$(dirname "$f")" && AIRAWAT_ENV=development PYTHONPATH="$GITHUB_WORKSPACE/_common" python "$(basename "$f")") || { echo "::error file=$f::unit test failed"; fail=1; }
+            (cd "$(dirname "$f")" && SIM_DIR="$GITHUB_WORKSPACE/_sim/services/sim-systems" AIRAWAT_ENV=development PYTHONPATH="$GITHUB_WORKSPACE/_common" python "$(basename "$f")") || { echo "::error file=$f::unit test failed"; fail=1; }
             echo "::endgroup::"
           done
           exit $fail
