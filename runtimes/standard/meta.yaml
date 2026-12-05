@@ -2,10 +2,10 @@
 # own (news, statistics, interpolation, hotspots, knowledge sectioning/indexing, rule extraction …). It exists so that
 # no component runs inside the runtime manager (confinement step 2, launcher patch 135; ADR-0162 P7, ADR-0164 runtime
 # spec). The platform SDK is installed in the image, pinned to an exact components commit.
-component_id:   ds:airawatdeveloper:runtime/standard          # a CERTIFIABLE component (kind=runtime, ADR-0022/0030)
+component_id:   ds:airawatplatform:runtime/standard           # a CERTIFIABLE component (kind=runtime, ADR-0022/0030)
 kind:           runtime
 version:        0.1.0
-provider:       ds:airawatdeveloper:developer
+provider:       ds:airawatplatform:developer
 implements:     platform.runtime_invoke@0.1.0          # the governed placement interface (ADR-0058) it satisfies
 runtime_id:     standard
 profile:        standard
