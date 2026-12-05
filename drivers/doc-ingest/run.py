@@ -196,7 +196,8 @@ def stage_new(req):
            "source": {"kind": kind, "url": req.get("url"), "filename": req.get("filename"), "added_by": req.get("requested_by"),
                       "request": req["id"], "retrieved_at": t, "driver": {"id": CID, "version": VER}},
            "produced_by": {"component": CID, "version": VER}, "status": "acquired", "current_version": None, "tenant": T,
-           "collection": req.get("collection"), "language": lang}             # 0.2.0: ADR-0159 collection + language
+           "collection": req.get("collection"), "language": lang,             # 0.2.0: ADR-0159 collection + language
+           "source_doc": req.get("source_doc")}                                # 0.2.3: published from Docs (G-41)
     doc = {k: v for k, v in doc.items() if v is not None}
     write("knowledge.document", doc)
     write("knowledge.ingest_request", dict(req, status="acquired", attempts=att, doc_id=doc_id, doc_ref=doc["id"],
