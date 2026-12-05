@@ -12,6 +12,13 @@ official source) — with its title, issuer, class, legal force and an optional 
        rule-extract marked it rules_proposed  → done        (with the number of proposed rules)
 Idempotent; every stage writes the request's status, counts and any error, so a restart resumes. Never fabricates
 text: a PDF with no extractable text (a scan) fails with that reason.
+
+0.2.4 (review 2026-12-05): only TEMPORARY failures are retried (network, a busy service) — a permanent one (no text,
+reversed Arabic, host not allowed, unreadable file, too large) is failed once, not retried; a request left `extracting`
+by a run that died is reclaimed after 30 minutes; provenance names the real version; an update keeps the document's
+other fields (effective date, identifiers, supersedes …); HTML keeps its paragraphs and headings as lines; records are
+read page by page (no silent cap); allowed web hosts come from configuration (ALLOWED_HOSTS); non-UTF-8 text is read
+as Windows-1256/Latin-1 rather than garbled; PDFs over MAX_PDF_PAGES pages are refused.
 """
 import hashlib
 import base64, io, json, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
@@ -19,11 +26,35 @@ import base64, io, json, os, re, sys, time, unicodedata, urllib.error, urllib.pa
 API = os.environ.get("AIRAWAT_API", "http://localhost:8080")
 TOKEN = os.environ.get("RUN_TOKEN", "")
 T = os.environ.get("WRITE_TENANT") or os.environ.get("TENANT") or ""
-CID, VER = "ds:airawatdeveloper:driver/doc-ingest", "0.2.0"
+CID = "ds:airawatdeveloper:driver/doc-ingest"
+
+
+def _version():
+    """0.2.4: the real version for provenance — from this component's own meta.yaml, else the constant."""
+    try:
+        here = os.path.dirname(os.path.abspath(globals().get("__file__") or "run.py"))
+        with open(os.path.join(here, "meta.yaml"), encoding="utf-8") as fh:
+            m = re.search(r"(?m)^version:\s*([0-9][^\s#]*)", fh.read())
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    return "0.2.4"
+
+
+VER = _version()
 MAX_NEW = int(os.environ.get("MAX_NEW_PER_RUN") or 1)
 MAX_ATTEMPTS = 3
+STUCK_MINUTES = 30                                              # 0.2.4: an `extracting` request older than this is reclaimed
+MAX_PDF_PAGES = int(os.environ.get("MAX_PDF_PAGES") or 2000)
 UA = "AirawatOS/doc-ingest (+https://airawat.org)"
-ALLOWED_HOSTS = {"www.mohua.gov.in", "mohua.gov.in"}           # = the declared egress
+# 0.2.4: web hosts a request may name come from configuration (they must also be in the declared egress, which the
+# broker enforces); the old default kept for organisations that relied on it.
+ALLOWED_HOSTS = {h.strip().lower() for h in (os.environ.get("ALLOWED_HOSTS") or "www.mohua.gov.in,mohua.gov.in").split(",") if h.strip()}
+
+
+class Permanent(Exception):
+    """0.2.4: a failure that retrying cannot fix — failed once, never retried."""
 
 
 def now():
@@ -46,9 +77,15 @@ def call(path, body, timeout=300):
             raise
 
 
-def mine(scope, limit=20000):
-    rows = [r.get("object") or r for r in (call("/v1/query", {"scope": scope, "limit": limit}).get("results") or [])]
-    return [o for o in rows if str(o.get("id", "")).startswith("ds:%s:" % T)]
+def mine(scope, flt=None):
+    """0.2.4: every row of a type in this organisation, page by page (no silent cap)."""
+    out, cursor = [], None
+    while True:
+        r = call("/v1/query", {"scope": scope, "limit": 500, **({"filter": flt} if flt else {}), **({"cursor": cursor} if cursor else {})})
+        out += [x.get("object") or x for x in (r.get("results") or [])]
+        cursor = r.get("next_cursor")
+        if not cursor:
+            return [o for o in out if str(o.get("id", "")).startswith("ds:%s:" % T)]
 
 
 def write(scope, obj):
@@ -67,11 +104,16 @@ def get_file(fid):
 def fetch_url(url):
     host = urllib.parse.urlparse(url).hostname or ""
     if host not in ALLOWED_HOSTS:
-        raise RuntimeError("URL host %s is not in this driver's declared egress %s" % (host, sorted(ALLOWED_HOSTS)))
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=120) as r:
-        if (r.geturl() and (urllib.parse.urlparse(r.geturl()).hostname or "") not in ALLOWED_HOSTS):
-            raise RuntimeError("redirected outside the declared egress: %s" % r.geturl())
-        return r.read()
+        raise Permanent("web host %s is not allowed for this organisation (allowed: %s)" % (host, ", ".join(sorted(ALLOWED_HOSTS)) or "none"))
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=120) as r:
+            if (r.geturl() and (urllib.parse.urlparse(r.geturl()).hostname or "") not in ALLOWED_HOSTS):
+                raise Permanent("redirected outside the allowed hosts: %s" % r.geturl())
+            return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410, 401, 403):
+            raise Permanent("the web address answered %s" % e.code)
+        raise
 
 
 _AR = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]")
@@ -128,10 +170,19 @@ def detect_format(req, raw):
 
 def extract_text(raw, fmt):
     if fmt == "docx":
-        return docx_text(raw), None
+        try:
+            return docx_text(raw), None
+        except Exception as e:                                # not a readable Word file
+            raise Permanent("the Word file could not be read (%s)" % type(e).__name__)
     if fmt == "pdf" or raw[:4] == b"%PDF":
         import pypdf
-        rd = pypdf.PdfReader(io.BytesIO(raw))
+        try:
+            rd = pypdf.PdfReader(io.BytesIO(raw))
+            n = len(rd.pages)
+        except Exception as e:
+            raise Permanent("the PDF could not be read (%s)" % type(e).__name__)
+        if n > MAX_PDF_PAGES:
+            raise Permanent("the PDF has %d pages — more than this organisation allows (%d)" % (n, MAX_PDF_PAGES))
         pages = []
         for i, p in enumerate(rd.pages):
             try:
@@ -141,10 +192,29 @@ def extract_text(raw, fmt):
         return "\n\n".join(pages).strip(), len(rd.pages)
     if fmt in ("html", "htm"):
         import html as _h
-        s = raw.decode("utf-8", "replace")
+        s = _decode(raw)
         s = re.sub(r"(?is)<(script|style|head)[^>]*>.*?</\1>", " ", s)
-        return re.sub(r"\s+\n", "\n", _h.unescape(re.sub(r"(?s)<[^>]+>", " ", s))).strip(), None
-    return raw.decode("utf-8", "replace").strip(), None
+        s = re.sub(r"(?i)<br\s*/?>", "\n", s)                                   # 0.2.4: keep the structure —
+        s = re.sub(r"(?i)</?(p|div|h[1-6]|li|ul|ol|tr|table|section|article|blockquote|pre)\b[^>]*>", "\n", s)   # blocks become lines
+        s = _h.unescape(re.sub(r"(?s)<[^>]+>", " ", s))
+        lines = [re.sub(r"[ \t\u00a0]+", " ", ln).strip() for ln in s.split("\n")]
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(), None
+    return _decode(raw).strip(), None
+
+
+def _decode(raw):
+    """0.2.4: UTF-8 (with or without a BOM); else Windows-1256 when it reads as Arabic; else Latin-1 — never silently garbled."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        pass
+    try:
+        t = raw.decode("cp1256")
+        if arabic_share(t) >= 0.2:
+            return t
+    except UnicodeDecodeError:
+        pass
+    return raw.decode("latin-1")
 
 
 def slug(s):
@@ -175,15 +245,21 @@ def stage_new(req):
     fmt = detect_format(req, raw)                            # 0.2.0: pdf | docx | html | txt
     text, pages = extract_text(raw, fmt)
     if (fmt == "pdf" and len(text) < 200) or len(text.strip()) < 20:   # 0.2.2: the scan check is for PDFs; short text documents (an FAQ entry) are fine
-        raise RuntimeError(("no readable text extracted (%d characters from a %s) — a scanned PDF needs OCR" % (len(text), fmt)) if fmt == "pdf"
+        raise Permanent(("no readable text extracted (%d characters from a %s) — a scanned PDF needs OCR" % (len(text), fmt)) if fmt == "pdf"
                            else ("the document has almost no text (%d characters)" % len(text.strip())))
     text, why = arabic_check(text)                          # 0.2.0: never index reversed Arabic
     if why:
-        raise RuntimeError(why)
+        raise Permanent(why)
     lang = req.get("language") or ("ar" if arabic_share(text) >= 0.5 else None)
     text_id = put(text.encode("utf-8"))
     doc_id = req.get("doc_id") or doc_slug(req)
     t = now()
+    prev = {}                                               # 0.2.4: an update keeps the document's other fields
+    try:
+        prev = call("/v1/read", {"scope": "knowledge.document", "id": "ds:%s:knowledge/document/%s" % (T, doc_id)}).get("object") or {}
+    except urllib.error.HTTPError as e:                     # not there yet → a new document; anything else is temporary
+        if e.code != 404:
+            raise
     doc = {"schema": "knowledge.document", "id": "ds:%s:knowledge/document/%s" % (T, doc_id), "doc_id": doc_id,
            "title": req.get("title") or "Untitled document", "doc_class": req.get("doc_class") or "guideline",
            "legal_force": req.get("legal_force") or "advisory", "issuer": req.get("issuer") or "",
@@ -199,6 +275,10 @@ def stage_new(req):
            "collection": req.get("collection"), "language": lang,             # 0.2.0: ADR-0159 collection + language
            "source_doc": req.get("source_doc")}                                # 0.2.3: published from Docs (G-41)
     doc = {k: v for k, v in doc.items() if v is not None}
+    if prev:                                                # 0.2.4: fields this request does not set are kept (effective date,
+        keep = {k: v for k, v in prev.items() if k not in doc and k not in ("current_version", "status", "error",   # identifiers,
+                "retired_reason", "retired_by", "retired_at")}                                                  # supersedes …)
+        doc = {**keep, **doc, "current_version": None}      # the section engine re-sections a document with no current version
     write("knowledge.document", doc)
     write("knowledge.ingest_request", dict(req, status="acquired", attempts=att, doc_id=doc_id, doc_ref=doc["id"],
           counts={"pages": pages, "text_chars": len(text), "source_bytes": len(raw)}, updated_at=now(), error=None))
@@ -250,6 +330,14 @@ def main():
     if not T:
         raise SystemExit("FATAL: no tenant for this run (WRITE_TENANT / TENANT, or the broker's /v1/context)")
     reqs = mine("knowledge.ingest_request")
+    cutoff = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - STUCK_MINUTES * 60))
+    for r in reqs:                                          # 0.2.4: a run that died left it `extracting` — reclaim it
+        if r.get("status") == "extracting" and str(r.get("updated_at") or "") < cutoff:
+            done = int(r.get("attempts") or 0) >= MAX_ATTEMPTS
+            r.update(status="failed" if done else "pending", stage="extract", updated_at=now(),
+                     error=("stopped while extracting, %d attempts" % int(r.get("attempts") or 0)) if done else "a run stopped while extracting — tried again")
+            write("knowledge.ingest_request", r)
+            print("  ↺ %s: stuck in extracting → %s" % (r.get("title"), r["status"]), flush=True)
     new = [r for r in reqs if r.get("status") == "pending"
            or (r.get("status") == "failed" and int(r.get("attempts") or 0) < MAX_ATTEMPTS and not r.get("doc_ref"))]
     print("tenant=%s · %d requests · %d new" % (T, len(reqs), len(new)), flush=True)
@@ -257,15 +345,25 @@ def main():
     for r in sorted(new, key=lambda x: str(x.get("requested_at") or ""))[:MAX_NEW]:
         try:
             stage_new(r); done_new += 1
-        except Exception as e:
+        except Permanent as e:                              # 0.2.4: retrying cannot fix it
+            write("knowledge.ingest_request", dict(r, status="failed", stage="extract", attempts=MAX_ATTEMPTS,
+                                                   error=(str(e) + " (not retried)")[:300], updated_at=now()))
+            print("  ✗ %s: %s (not retried)" % (r.get("title"), str(e)[:200]), flush=True)
+        except Exception as e:                              # temporary: tried again on a later run, up to MAX_ATTEMPTS
             att = int(r.get("attempts") or 0) + 1
             write("knowledge.ingest_request", dict(r, status="failed", stage="extract", attempts=att,
                                                    error=str(e)[:300], updated_at=now()))
-            print("  ✗ %s (attempt %d): %s" % (r.get("title"), att, str(e)[:200]), flush=True)
+            print("  ✗ %s (attempt %d of %d): %s" % (r.get("title"), att, MAX_ATTEMPTS, str(e)[:200]), flush=True)
     active = [r for r in mine("knowledge.ingest_request") if r.get("status") in ("acquired", "sectioned", "indexed", "rules_proposed")]
-    if active:
-        reconcile(active, mine("knowledge.document", 2000), mine("knowledge.version", 5000),
-                  [], mine("knowledge.embedding", 50000), mine("governance.rule", 10000))
+    if active:                                              # 0.2.4: only the documents in progress, read page by page
+        ids = {r.get("doc_id") for r in active}
+        docs = [d for d in mine("knowledge.document") if d.get("doc_id") in ids]
+        vids = {d.get("current_version") for d in docs if d.get("current_version")}
+        vers = [v for v in mine("knowledge.version") if v.get("id") in vids]
+        hashes = {c.get("chunk_hash") for v in vers for c in (v.get("chunks") or [])}
+        embeds = [e for e in mine("knowledge.embedding") if e.get("chunk_hash") in hashes] if hashes else []
+        rules = mine("governance.rule") if any(r.get("status") == "rules_proposed" for r in active) else []
+        reconcile(active, docs, vers, [], embeds, rules)
     print("RESULT: " + json.dumps({"extracted": done_new, "in_progress": len(active)}))
     return 0
 
