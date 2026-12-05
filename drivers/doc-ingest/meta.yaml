@@ -9,7 +9,7 @@
 # restart resumes instead of losing work. The app host does no extraction and holds no threads.
 component_id: ds:airawatdeveloper:driver/doc-ingest
 kind: driver
-version: 0.2.1   # 0.2.1: documents with a non-Latin (e.g. Arabic) title get a unique id (they collided as 'document'); no 'None pages' for text files · 0.2.0: 0.2.0: the run tenant from the broker when not set (a Studio sandbox Test); Word (.docx) documents; format detected from the file itself; Arabic presentation forms normalised and reversed-order Arabic from a PDF refused with a clear reason (never indexed garbled); the document carries its knowledge collection + language (ADR-0159)
+version: 0.2.2   # 0.2.2: short text documents (an FAQ entry) are accepted — the 200-character scan check applies to PDFs only · 0.2.1: 0.2.1: documents with a non-Latin (e.g. Arabic) title get a unique id (they collided as 'document'); no 'None pages' for text files · 0.2.0: 0.2.0: the run tenant from the broker when not set (a Studio sandbox Test); Word (.docx) documents; format detected from the file itself; Arabic presentation forms normalised and reversed-order Arabic from a PDF refused with a clear reason (never indexed garbled); the document carries its knowledge collection + language (ADR-0159)
 provider: ds:airawat:developer
 display_name: Document Ingest (scheduled)
 entrypoint: run.py

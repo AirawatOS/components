@@ -174,8 +174,9 @@ def stage_new(req):
         raw_id = req["file_id"]; raw = get_file(raw_id)
     fmt = detect_format(req, raw)                            # 0.2.0: pdf | docx | html | txt
     text, pages = extract_text(raw, fmt)
-    if len(text) < 200:
-        raise RuntimeError("no readable text extracted (%d characters from a %s) — a scanned PDF needs OCR" % (len(text), fmt))
+    if (fmt == "pdf" and len(text) < 200) or len(text.strip()) < 20:   # 0.2.2: the scan check is for PDFs; short text documents (an FAQ entry) are fine
+        raise RuntimeError(("no readable text extracted (%d characters from a %s) — a scanned PDF needs OCR" % (len(text), fmt)) if fmt == "pdf"
+                           else ("the document has almost no text (%d characters)" % len(text.strip())))
     text, why = arabic_check(text)                          # 0.2.0: never index reversed Arabic
     if why:
         raise RuntimeError(why)
