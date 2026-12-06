@@ -5,7 +5,7 @@
 # reading only through the host bridge (/bridge/query) over its declared schemas.
 component_id: ds:airawat:app/city-scan
 kind: app
-version: 0.4.9   # 0.4.9: the hours with data come from ONE request (distinct observed_at, newest first) instead of counting hour by hour back from now (≈270 whole-type counts per layer load; ADR-0166) · 0.4.8: 0.4.8: renamed display_name City Scan → Visualize (ADR-0075 — shared surface named for the capability); component_id unchanged
+version: 0.4.10  # 0.4.10: the tour's ward close-up retries a failed building request once and says when outlines could not be loaded (a failure looked like 'not loaded yet') · 0.4.9: 0.4.9: the hours with data come from ONE request (distinct observed_at, newest first) instead of counting hour by hour back from now (≈270 whole-type counts per layer load; ADR-0166) · 0.4.8: 0.4.8: renamed display_name City Scan → Visualize (ADR-0075 — shared surface named for the capability); component_id unchanged
 provider: ds:airawat:developer
 display_name: Visualize   # ADR-0075: the shared map surface, named for the capability (was "City Scan"); component_id stays city-scan
 entrypoint: index.html

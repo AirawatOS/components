@@ -2070,7 +2070,11 @@ async function tourWard(st,id,prog){
   drillInto(Object.assign({},core)); drillCell.cells=cells;                              // drill on the central cell; the ward's cells ride along
   if(window.setAskPin) setAskPin([...cells]);
   await ensureOverlay("facilities");
-  const per=await Promise.all([...cells].map(h=>qf("geo.building",{h3_id:h})));
+  // V2 (0.4.10): a failed request is retried once and reported — never silently shown as "no buildings".
+  const cellFetch=async h=>{ for(let a=0;a<2;a++){ try{ const d=await bridge("/bridge/query",{app_id:APPID,schema:"geo.building",filter:{h3_id:h},limit:20000});
+      if(d&&!d.error) return {rows:(d.results||d.objects||[]).map(x=>x.object||x),ok:true}; }catch(e){}
+      if(a===0) await new Promise(r=>setTimeout(r,800)); } return {rows:[],ok:false}; };
+  const got=await Promise.all([...cells].map(cellFetch)), bFailed=got.filter(g=>!g.ok).length, per=got.map(g=>g.rows);   // ADR-0166 V2
   if(!tourOn(id)||!drillCell) return true;
   drillBuildings=per.flat().map(o=>({geometry:o.geometry,height_m:o.height_m,area_m2:o.area_m2,status:o.method,prov:o.prov})).filter(b=>ringOf(b.geometry));
   footLoading=false;
@@ -2080,7 +2084,7 @@ async function tourWard(st,id,prog){
   const name=String(cw[0].name||st.place);
   const essentials=matched.filter(m=>FAC_PRIO.includes(m.f.cat)).sort((a,b)=>FAC_PRIO.indexOf(a.f.cat)-FAC_PRIO.indexOf(b.f.cat)).slice(0,5);
   tourCap(st.title||name, (st.cap||"")+` ${drillBuildings.length.toLocaleString("en-IN")} building outlines, ${facs.length} named facilities`
-    +(drillBuildings.length?"":" (building outlines for this ward are not loaded yet)")+".", prog, {speak:(st.title||name)+". "+(st.cap||"")});
+    +(bFailed?` (building outlines could not be loaded for ${bFailed} of ${cells.size} cells — the data service did not answer; replay this step)`:(drillBuildings.length?"":" (no building outlines recorded for this ward)"))+".", prog, {speak:(st.title||name)+". "+(st.cap||"")});
   view={...view,longitude:mid[0],latitude:mid[1],zoom:15.6,pitch:58,bearing:-20,transitionDuration:2200}; deckgl.setProps({initialViewState:view});
   await tourSleep(5500,id,true);
   for(let k=0;k<essentials.length&&tourOn(id);k++){ const m=essentials[k], c=m.b&&m.b._c?m.b._c:m.f.c;
