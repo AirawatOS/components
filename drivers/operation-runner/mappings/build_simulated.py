@@ -450,6 +450,10 @@ op("library", "library.place_hold", "lifecycle.request", "library.hold", "create
 def main():
     for m in SYSTEMS.values():
         m.pop("_item", None)
+    import sys as _s
+    _s.path.insert(0, os.path.dirname(HERE)); import run as _run       # the SIS keeps its 0.2.0 mapping (catalogue
+    sis = json.loads(json.dumps(_run.MAPPINGS["sis"])); sis["secret"] = "SOURCE_API_KEY"   # names; the control case)
+    SYSTEMS["sis"] = sis
     with open(os.path.join(HERE, "catalogue.json"), "w") as f:
         json.dump(CAT, f, indent=1, ensure_ascii=False)
     with open(os.path.join(HERE, "bindings.json"), "w") as f:
