@@ -2063,7 +2063,13 @@ function matchFacilities(facs,blds){                                  // facilit
     out.push({f,b:hit}); }
   return out; }
 async function tourWard(st,id,prog){
-  const cw=((DATA.data["demographics.census_ward"]||{}).rows||[]).filter(r=>String(r.name||"").toLowerCase().startsWith(st.place.toLowerCase()));
+  const wardRows=()=>((DATA.data["demographics.census_ward"]||{}).rows||[]);
+  if(!wardRows().length){                                         // ADR-0166 V3: the ward map did not load — retry once
+    const WL=LAYERS.find(l=>l.key==="demographics.census_ward");
+    if(WL){ delete DATA.data[WL.key]; try{ await ensureLayer(WL); }catch(e){} }
+    if(!wardRows().length){ tourCap(st.title||st.place,(st.cap||"")+" (the ward map could not be loaded — replay this step)",prog,{speak:(st.title||st.place)+". "+(st.cap||"")}); return false; }
+  }
+  const cw=wardRows().filter(r=>String(r.name||"").toLowerCase().startsWith(st.place.toLowerCase()));
   if(!cw.length) return false;
   const cells=new Set(cw.map(r=>r.h3)), mid=[cw.reduce((s,r)=>s+r.c[0],0)/cw.length, cw.reduce((s,r)=>s+r.c[1],0)/cw.length];
   const core=cw.slice().sort((a,b)=>mDist(a.c,mid)-mDist(b.c,mid))[0];
