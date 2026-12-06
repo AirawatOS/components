@@ -19,12 +19,17 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column}   /* 0.4.12: header sized by its content; .grid fills the rest */
   body{background:var(--ground);color:var(--ink);
     font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow:hidden}
   .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
   .num{font-variant-numeric:tabular-nums}
-  header{padding:18px 22px 18px 84px;border-bottom:1px solid var(--edge);display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+  header{flex:none;padding:18px 22px 18px 84px;border-bottom:1px solid var(--edge);display:flex;align-items:baseline;gap:16px;flex-wrap:nowrap;min-width:0}
+  header h1{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header .sub{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header .brand,header .tourbtn{flex:none}
+  @media (max-width:760px){header{flex-wrap:wrap} header .sub{flex-basis:100%;white-space:normal}}
   /* ^ left pad clears the app-host shell's floating "✕ Exit" pill (top-left chrome) */
   header h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em}
   header .brand{display:flex;flex-direction:column;line-height:1.15;align-self:center;padding-right:16px;margin-right:2px;border-right:1px solid var(--edge2)}
@@ -43,7 +48,7 @@
   .sub{color:var(--muted);font-size:12.5px}
   .sub .dot{color:var(--dim);margin:0 7px}
   .grid{display:grid;--lc:212px;--rc:340px;grid-template-columns:var(--lc) 1fr var(--rc);
-    grid-template-rows:1fr;gap:0;height:calc(100% - 63px);transition:grid-template-columns .22s ease}
+    grid-template-rows:1fr;gap:0;flex:1 1 auto;min-height:0;transition:grid-template-columns .22s ease}
   .grid.lc0{--lc:0}.grid.rc0{--rc:0}
   aside{padding:18px 16px;border-right:1px solid var(--edge);overflow:hidden;display:flex;flex-direction:column;transition:padding .2s,opacity .15s}
   .layerscroll{flex:1 1 auto;overflow:auto;min-height:0;margin:0 -4px;padding:0 4px}
@@ -689,6 +694,8 @@ function updateHeader(){                       // the header names the place + t
          if(P&&P.asof) bits.push((P.period?esc(P.period):"as of "+esc(P.asof.slice(0,10)))+" ("+esc(ago(P.asof))+")"); }
   bits.push(LAYERS.length+" indicator layers");
   $("sub").innerHTML=bits.join('<span class="dot">·</span>');
+  $("sub").title=$("sub").textContent;                                  // 0.4.12: full text on hover when shortened
+  if(hn) hn.title=hn.textContent;
 }
 // ROBUST colour scale: when one or two cells sit far above the rest (e.g. a modelled population spike), a min→max scale
 // washes everything else into the bottom colour. For single-frame layers, stop the scale at the 99th percentile when the
