@@ -720,7 +720,7 @@ async function recentHours(schema,want,maxBack){
   // ADR-0166 V1: ONE request for the newest hours that have data (server-side distinct values). Sorted newest first
   // here too (never trust the server's order) and limited to the last `maxBack` hours, like the walk-back below.
   try{
-    const dv=await bridge("/bridge/query",{app_id:APPID,schema,count:true,distinct:"observed_at",values:true,limit:Math.max(1,Math.min(want,200)),order:"desc"});
+    const dv=await bridge("/bridge/query",{app_id:APPID,schema,count:true,distinct:"observed_at",values:true,limit:200,order:"desc"});   // all we may need; sorted + trimmed here
     if(dv&&Array.isArray(dv.values)){
       const oldest=Date.now()-maxBack*3600e3;
       const vs=dv.values.filter(x=>x&&x.value&&x.count>0&&Date.parse(x.value)>=oldest)
@@ -806,7 +806,17 @@ async function loadPoints(L){
   return {type:"point",rows:out};
 }
 async function ensureLayer(L){                                 // fetch a choropleth layer's data ON DEMAND (cached)
-  if(!L || DATA.data[L.key]) return DATA.data[L.key];
+  if(!L) return undefined;
+  if(DATA.data[L.key]) return DATA.data[L.key];
+  if(L._inflight) return L._inflight;                           // 0.4.14: one load per layer — concurrent callers share it
+  L._inflight=(async()=>{
+    try{ return await _loadLayer(L); }
+    catch(e){ if(LAYER_STAT[L.key]) Object.assign(LAYER_STAT[L.key],{loading:false,err:true}); ovProgress(L.key); throw e; }
+    finally{ L._loading=false; L._inflight=null; }                // a failed load never stays "loading" forever
+  })();
+  return L._inflight;
+}
+async function _loadLayer(L){
   L._loading=true;
   LAYER_STAT[L.key]={loading:true,loaded:0,fetched:0,complete:false,err:false,capped:false,unit:"cells"}; ovProgress(L.key);
   if(L.geom==="point"){ const pd=await loadPoints(L); DATA.data[L.key]=pd;   // t14: point layer — no cells, no scale
@@ -2078,7 +2088,7 @@ async function tourWard(st,id,prog){
   if(!wardRows().length){                                         // ADR-0166 V3: the ward map did not load — retry once
     const WL=LAYERS.find(l=>l.key==="demographics.census_ward");
     if(!WL) return false;                                         // this organisation has no ward map: fall back quietly
-    if(!WL._loading) delete DATA.data[WL.key];                    // a load in progress is awaited, not restarted
+    if(!WL._inflight) delete DATA.data[WL.key];                   // a load in progress is awaited (shared), not restarted
     try{ await ensureLayer(WL); }catch(e){}
     if(!wardRows().length){ tourCap(st.title||st.place,(st.cap||"")+" (the ward map could not be loaded — replay this step)",prog,{speak:(st.title||st.place)+". "+(st.cap||"")}); return false; }
   }
