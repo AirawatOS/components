@@ -54,6 +54,10 @@ L._resolve_cert = lambda sid, network_url=None: {"conformance": {"verified": Tru
     "evidence_digest": (_dig if "airawatdeveloper" in sid else "sha2-256:other")}
 check("prefers the provider whose certificate matches the runtime on disk",
       L._p136_runtime("standard")[0] == "ds:airawatdeveloper:runtime/standard")
+L._resolve_cert = lambda sid, network_url=None: {"conformance": {"verified": True},
+    **({"evidence_digest": _dig} if "airawatdeveloper" in sid else {})}
+check("a matching certificate beats one with no evidence",
+      L._p136_runtime("standard")[0] == "ds:airawatdeveloper:runtime/standard")
 import shutil as _sh; _sh.rmtree(os.path.join(TMP, "runtimes"))
 L._resolve_cert = certs(set())
 check("no hard-coded runtime namespace left", 'f"ds:airawatdeveloper:runtime/{profile}"' not in open(L.__file__).read())
@@ -121,7 +125,7 @@ placed = []
 def _fake_place(d, tok, env, label="", profile_default=None, force_l2=False):
     rp = os.path.join(d, "run.py")
     placed.append((d, env, profile_default, force_l2, os.path.isdir(d),
-                   os.stat(rp).st_mode if os.path.exists(rp) else 0))
+                   os.stat(rp).st_mode if os.path.exists(rp) else 0, os.stat(d).st_mode & 0o777))
     return 0, "ran"
 
 
@@ -132,6 +136,7 @@ rc, out = L.place_dev("dev-tok", {"TENANT": "someone-else"}, cid="ds:devorg:engi
 check("runs in standard, with the development organisation's TENANT only",
       rc == 0 and placed and placed[-1][2] == "standard" and placed[-1][1]["TENANT"] == "devorg", out)
 check("drafts always run confined (force_l2)", placed[-1][3] is True)
+check("the draft folder is readable by the confined user (755)", placed[-1][6] == 0o755, oct(placed[-1][6]))
 check("the draft folder exists during the run and is removed after", placed[-1][4] and not os.path.exists(placed[-1][0]))
 n = len(placed)
 WORLD.update(tenant="city", env="production")
@@ -165,6 +170,11 @@ def member(tf, name, typ=tarfile.REGTYPE, data=b"x", mode=0o644, link=""):
     tf.addfile(ti, io.BytesIO(data) if typ == tarfile.REGTYPE else None)
 
 
+n0 = len(placed)
+rc, out = L.place_dev("tok", {}, cid="ds:devorg:engine/x",
+                      source_file_id=tgz_raw(lambda tf: (member(tf, "meta.yaml", data=META.encode(), mode=0o600),
+                                                         member(tf, "run.py", data=b"", mode=0o600))))
+check("owner-only files become world-readable (644)", rc == 0 and placed[-1][5] & 0o777 == 0o644, oct(placed[-1][5]))
 for label, add in [("a device file", lambda tf: (member(tf, "meta.yaml", data=META.encode()), member(tf, "sda", tarfile.BLKTYPE))),
                    ("a FIFO", lambda tf: (member(tf, "meta.yaml", data=META.encode()), member(tf, "p", tarfile.FIFOTYPE))),
                    ("a hardlink", lambda tf: (member(tf, "meta.yaml", data=META.encode()), member(tf, "h", tarfile.LNKTYPE, link="meta.yaml")))]:
@@ -192,7 +202,9 @@ check("listed: every flag", all(f in a for f in ("--user 65534:65534", "--read-o
                                                   "--security-opt no-new-privileges", "--memory 4g", "--pids-limit 512")), a)
 check("runtime limits override the defaults", "--memory 8g" in " ".join(L._p138_flags("standard", {"limits": {"memory": "8g"}})["args"]))
 check("wired into the docker command", 'cmd += _l2["args"]' in open(L.__file__).read())
-check("warm containers in a certified runtime get the flags", 'cmd += _p138_flags(profile, rmeta)["args"]' in open(L.__file__).read())
+_src = open(L.__file__).read()
+check("warm containers in a certified runtime get the flags and environment",
+      'cmd += _wl2["args"]' in _src and '**_wl2["env"]' in _src)
 
 print("RESULT:", "ALL PASS" if not fails else "FAIL %s" % fails)
 sys.exit(1 if fails else 0)

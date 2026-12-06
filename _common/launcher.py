@@ -53,7 +53,7 @@ UNPACK_MAX_MEMBERS = int(os.environ.get("UNPACK_MAX_MEMBERS", "5000"))
 
 def _safe_extract(tf, dest):
     members, total = [], 0
-    for m in tf.getmembers():
+    for m in tf:                                             # streamed: caps stop a bomb before it is fully read
         if len(members) >= UNPACK_MAX_MEMBERS:
             raise ValueError("archive has more than %d entries" % UNPACK_MAX_MEMBERS)
         if m.name.startswith("/") or ".." in m.name.replace("\\", "/").split("/"):
@@ -65,6 +65,15 @@ def _safe_extract(tf, dest):
             raise ValueError("archive unpacks to more than %d MB" % (UNPACK_MAX_BYTES // 1048576))
         members.append(m)
     tf.extractall(dest, members=members, filter="data")
+    # Readable by the confined (non-root, uid 65534) container that mounts it read-only: folders 755, files 644
+    # (755 if the archive marked them executable). Nothing gains write access.
+    os.chmod(dest, 0o755)
+    for d, dirs, files in os.walk(dest):
+        for n in dirs:
+            os.chmod(os.path.join(d, n), 0o755)
+        for n in files:
+            fp = os.path.join(d, n)
+            os.chmod(fp, 0o755 if os.stat(fp).st_mode & 0o111 else 0o644)
 
 
 def _read_meta(component_dir):
@@ -169,7 +178,11 @@ def _fetch_and_verify(cid, source_file_id, cert, filestore_url=None):
     import io, tarfile, shutil
     if not source_file_id or not cert:
         return None
-    name = (cid.rsplit("/", 1)[-1] if cid else str(source_file_id).replace(":", "-"))
+    import hashlib as _hl, re as _re
+    if cid:                                                  # the full id: two components sharing a short name never
+        name = _re.sub(r"[^A-Za-z0-9._-]", "-", cid)[:80] + "-" + _hl.sha256(cid.encode()).hexdigest()[:8]   # share a folder
+    else:
+        name = str(source_file_id).replace(":", "-")
     dest = os.path.join(COMPONENT_CACHE, name)
     try:
         # ADR-0124 slice-1c-ii: the filestore gate ENFORCES — attach a svc:filestore token minted as the
@@ -331,16 +344,18 @@ def _p136_runtime(profile):
     certifies the bytes actually present); else (the first provider's id, None) so the refusal names where to certify."""
     rdir = os.path.join(COMPONENTS, "runtimes", profile)
     on_disk = _dir_digest(rdir) if os.path.isfile(os.path.join(rdir, "meta.yaml")) else None
-    first = None
+    matching, unproven, first = None, None, None
     for prov in P136_PROVIDERS:
         rid = f"ds:{prov}:runtime/{profile}"
         cert = _resolve_cert(rid)
         if cert and (cert.get("conformance") or {}).get("verified"):
-            if on_disk is None or not cert.get("evidence_digest") or cert["evidence_digest"] == on_disk:
-                return rid, cert
             first = first or (rid, cert)
-    if first:
-        return first
+            if on_disk is None or (cert.get("evidence_digest") and cert["evidence_digest"] == on_disk):
+                matching = matching or (rid, cert)
+            elif not cert.get("evidence_digest"):
+                unproven = unproven or (rid, cert)
+    if matching or unproven or first:
+        return matching or unproven or first
     return f"ds:{P136_PROVIDERS[0] if P136_PROVIDERS else 'airawatplatform'}:runtime/{profile}", None
 
 
@@ -687,8 +702,8 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
         secret_env[sname] = val
 
     cmd = ["docker", "run", "-d", "--name", name, "--restart", "unless-stopped"]
-    if confined:                                             # L2 flags for opted-in runtimes, as on the cold path
-        cmd += _p138_flags(profile, rmeta)["args"]
+    _wl2 = _p138_flags(profile, rmeta) if confined else {"args": [], "env": {}}
+    cmd += _wl2["args"]                                      # L2 flags + environment for opted-in runtimes, as cold
     if RUNTIME_NETWORK:
         cmd += ["--network", RUNTIME_NETWORK]
     else:
@@ -708,7 +723,7 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
     import tempfile as _tf
     allenv = {"AIRAWAT_API": CONTAINER_BROKER_URL, "RUN_TOKEN": run_token,
               "AIRAWAT_CONNECTOR_MODE": "serve", "CONNECTOR_PORT": str(CONNECTOR_PORT),
-              "PYTHONPATH": pythonpath, **env, **secret_env}
+              "PYTHONPATH": pythonpath, **_wl2["env"], **env, **secret_env}
     ef = _tf.NamedTemporaryFile("w", prefix="airawat-warm-", suffix=".env", delete=False)
     try:
         for k, v in allenv.items():
