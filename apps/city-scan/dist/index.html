@@ -713,8 +713,17 @@ async function recentHours(schema,want,maxBack){
   const o=((s.results||s.objects||[])[0])||{}, ref=new Date((o.object||o).observed_at||"2000-01-01T00:30:00Z");
   const t=new Date(); t.setUTCMinutes(ref.getUTCMinutes(),ref.getUTCSeconds(),0); if(t>new Date()) t.setUTCHours(t.getUTCHours()-1);
   const found=[];
-  for(let k=0;k<maxBack&&found.length<want;k+=6){
-    const ts=[0,1,2,3,4,5].map(j=>new Date(t-(k+j)*3600e3).toISOString().replace(".000Z","Z"));
+  // ADR-0166 V1: ONE request for the newest hours that have data (server-side distinct values, newest first).
+  try{
+    const dv=await bridge("/bridge/query",{app_id:APPID,schema,count:true,distinct:"observed_at",values:true,limit:Math.max(1,Math.min(want,200)),order:"desc"});
+    if(dv&&Array.isArray(dv.values)){
+      for(const x of dv.values){ if(x&&x.value&&x.count>0){ HOURN[schema+"|"+x.value]={n:x.count,at:Date.now()}; if(found.length<want) found.push(x.value); } }
+      return found;                                               // newest first
+    }
+  }catch(e){}
+  // fallback (platform without distinct values): walk back from now, 2 counts at a time
+  for(let k=0;k<maxBack&&found.length<want;k+=2){
+    const ts=[0,1].map(j=>new Date(t-(k+j)*3600e3).toISOString().replace(".000Z","Z"));
     const ns=await Promise.all(ts.map(async x=>{ const ck=schema+"|"+x;
       if(HOURN[ck]==null||Date.now()-HOURN[ck].at>600e3) HOURN[ck]={n:await countOf(schema,{observed_at:x}),at:Date.now()};
       return HOURN[ck].n; }));
