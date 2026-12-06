@@ -4,7 +4,7 @@
 Given a component directory + a confined run token + env, it EITHER runs the component IN-PROCESS (no
 `runtime.profile` declared — the current reference default) OR PLACES it in its runtime CONTAINER:
 
-  1. resolve  `runtime.profile` → the runtime component `ds:airawatdeveloper:runtime/<profile>`
+  1. resolve  `runtime.profile` → the runtime component `ds:<provider>:runtime/<profile>` (patch 136)
   2. enforce  the runtime's CERTIFICATE at POINT OF USE (ADR-0051) — refuse an uncertified/unverified runtime
   3. inject   declared secrets, materialised from Vault via the secrets service (never logged)
   4. run      `docker run` the certified runtime image with the code mounted READ-ONLY at /drivers, broker as
@@ -281,6 +281,129 @@ def _ml_imports(component_dir):
     return sorted(found)
 
 
+# patch 135: components without a runtime may be placed in the certified `standard` runtime — opt-in per component.
+P135_PROFILE = os.environ.get("STANDARD_RUNTIME_PROFILE", "standard")
+
+
+def _p135_standard(cid):
+    """True if this component (name or full id) is on the opt-in list, or the list says `*`. Read on every run."""
+    try:
+        with open(os.path.join(COMPONENTS, "_common", "standard_runtime_for.txt"), encoding="utf-8") as fh:
+            sel = {l.split("#", 1)[0].strip() for l in fh}
+    except OSError:
+        return False
+    sel.discard("")
+    return "*" in sel or cid in sel or cid.rsplit("/", 1)[-1] in sel
+
+
+# patch 136: runtimes are published by platform providers (ADR-0164 §6) — looked up in this order; the first with a
+# VERIFIED certificate wins. `airawatdeveloper` stays only while existing runtimes are re-homed.
+P136_PROVIDERS = [x.strip() for x in os.environ.get("RUNTIME_PROVIDERS", "airawatplatform,airawatdeveloper").split(",") if x.strip()]
+
+
+def _p136_runtime(profile):
+    """(runtime_id, certificate) for a runtime profile — the first provider with a verified certificate; else
+    (the first provider's id, None) so the refusal names where the runtime should be certified."""
+    for prov in P136_PROVIDERS:
+        rid = f"ds:{prov}:runtime/{profile}"
+        cert = _resolve_cert(rid)
+        if cert and (cert.get("conformance") or {}).get("verified"):
+            return rid, cert
+    return f"ds:{P136_PROVIDERS[0] if P136_PROVIDERS else 'airawatplatform'}:runtime/{profile}", None
+
+
+# patch 138: L2 confinement — which runtime profiles get it (file read per run), and the defaults.
+P138_FILE = os.path.join(HERE, "l2_confinement_for.txt")
+P138_DEFAULTS = {"memory": os.environ.get("L2_MEMORY", "4g"), "cpus": os.environ.get("L2_CPUS", "2"),
+                 "pids": os.environ.get("L2_PIDS", "512")}
+
+
+def _p138_flags(profile, rmeta):
+    """patch 138: the docker arguments, network and environment for a runtime profile — empty unless opted in."""
+    none = {"args": [], "network": "", "env": {}}
+    try:
+        names = {l.strip() for l in open(P138_FILE) if l.strip() and not l.lstrip().startswith("#")}
+    except OSError:
+        return none
+    if not profile or not (profile in names or "*" in names):
+        return none
+    lim = dict(P138_DEFAULTS, **{k: str(v) for k, v in ((rmeta or {}).get("limits") or {}).items() if k in P138_DEFAULTS})
+    args = ["--user", "65534:65534", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=1g",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            "--memory", lim["memory"], "--memory-swap", lim["memory"], "--cpus", lim["cpus"], "--pids-limit", lim["pids"]]
+    net = os.environ.get("L2_NETWORK", "")
+    if not net:                                            # or the first line of l2_network.txt (switch without a restart)
+        try:
+            net = next((l.strip() for l in open(os.path.join(HERE, "l2_network.txt")) if l.strip() and not l.startswith("#")), "")
+        except OSError:
+            net = ""
+    return {"args": args, "network": net,
+            "env": {"HOME": "/tmp", "PYTHONDONTWRITEBYTECODE": "1", "AIROS_CONFINEMENT": "L2"}}
+
+
+def _p137_dev_tenant(run_token):
+    """patch 137a: the development organisation this run belongs to, or raise. The broker names the run's organisation
+    from the token (the component cannot forge it); the Network (svc token) says whether it is a development one."""
+    req = urllib.request.Request(CONTAINER_BROKER_URL.rstrip("/") + "/v1/context", headers={"X-Run-Token": run_token})
+    tenant = (json.loads(urllib.request.urlopen(req, timeout=8).read() or b"{}") or {}).get("tenant")
+    if not tenant:
+        raise PermissionError("the run carries no organisation")
+    envname = (_post(NETWORK_URL.rstrip("/") + "/v1/tenants/resolve", {"tenant_id": tenant}, _net_hdr()) or {}).get("environment")
+    if envname != "development":
+        raise PermissionError("organisation %r is %r, not a development organisation" % (tenant, envname))
+    return tenant
+
+
+def place_dev(run_token, env=None, *, cid, source_file_id, label=""):
+    """patch 137a: run a DRAFT (Studio test) in its declared runtime (else `standard`) — never in-process. Returns
+    (rc, output). See the module's port header for the admission, source and secret rules."""
+    import io, tarfile, shutil, hashlib
+    env = {k: str(v) for k, v in (env or {}).items()}
+    try:
+        tenant = _p137_dev_tenant(run_token)
+    except Exception as e:
+        return 87, "REFUSED (dev sandbox): %s — a draft runs only in a development organisation" % str(e)[:200]
+    if not (cid and source_file_id and str(source_file_id).startswith("sha2-256:")):
+        return 87, "REFUSED (dev sandbox): a draft run needs the component id and its staged source id"
+    try:
+        import aos_svc                                   # the launcher's declared filestore door (DEBT-B174)
+        blob = aos_svc.client_for("launcher", principal="launcher",
+                                  tenant=os.environ.get("SERVICE_TENANT", "localdev-operator")).filestore.get(source_file_id, timeout=60)
+    except Exception as e:
+        return 87, "REFUSED (dev sandbox): could not fetch the draft source: %s" % str(e)[:160]
+    if "sha2-256:" + hashlib.sha256(blob or b"").hexdigest() != source_file_id:
+        return 87, "REFUSED (dev sandbox): the draft source does not match its content id"
+    dest = os.path.join(COMPONENT_CACHE, "_dev", "%s@%s" % (cid.replace(":", "-").replace("/", "-"), source_file_id[9:25]))
+    if not os.path.isfile(os.path.join(dest, "meta.yaml")):
+        tmp = dest + ".tmp-%d" % os.getpid()
+        shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+        try:
+            with tarfile.open(fileobj=io.BytesIO(blob), mode="r:*") as tf:
+                for m in tf.getmembers():                  # no absolute paths, no escapes, no links
+                    if m.name.startswith("/") or ".." in m.name.split("/") or m.issym() or m.islnk():
+                        raise ValueError("unsafe path in the draft: %s" % m.name)
+                tf.extractall(tmp)
+            root = tmp
+            if not os.path.isfile(os.path.join(root, "meta.yaml")):   # tolerate one wrapping directory
+                subs = [os.path.join(tmp, d) for d in os.listdir(tmp) if os.path.isfile(os.path.join(tmp, d, "meta.yaml"))]
+                root = subs[0] if subs else root
+            if not os.path.isfile(os.path.join(root, "meta.yaml")):
+                raise ValueError("no meta.yaml in the draft")
+            shutil.rmtree(dest, ignore_errors=True); shutil.move(root, dest)
+        except Exception as e:
+            shutil.rmtree(tmp, ignore_errors=True)
+            return 87, "REFUSED (dev sandbox): %s" % str(e)[:200]
+        shutil.rmtree(tmp, ignore_errors=True)
+    meta = _read_meta(dest)
+    if meta.get("component_id") and meta.get("component_id") != cid:
+        return 87, "REFUSED (dev sandbox): the draft is %s, not %s" % (meta.get("component_id"), cid)
+    env["TENANT"] = tenant                                 # secrets: only the development organisation's own
+    note = "[launcher] dev run of %s in %s — runtime %s (patch 137a)\n" % (
+        cid, tenant, (meta.get("runtime") or {}).get("profile") or P135_PROFILE)
+    rc, out = _place_resolved(dest, run_token, env, label=label or cid, profile_default=P135_PROFILE)
+    return rc, note + (out or "")
+
+
 def place(component_dir, run_token, env=None, *, label="", cid=None, source_file_id=None, source_origin=None):
     """Run a component. Returns (returncode, output). runtime.profile ⇒ certified container; else in-process.
 
@@ -300,9 +423,16 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
             return 87, (f"REFUSED (universal delivery): could not fetch + digest-verify source for "
                         f"{label or cid or component_dir} from the filestore.")
         component_dir = got
+    return _place_resolved(component_dir, run_token, env, label=label)
+
+
+def _place_resolved(component_dir, run_token, env, *, label="", profile_default=None):
+    """Run a component whose source dir is already resolved (split of place(); place_dev() shares it)."""
     meta = _read_meta(component_dir)
     entry = meta.get("entrypoint", "run.py")
-    profile = (meta.get("runtime") or {}).get("profile")
+    profile = (meta.get("runtime") or {}).get("profile") or profile_default   # patch 137a: drafts default to standard
+    if not profile and _p135_standard(meta.get("component_id") or os.path.basename(component_dir)):   # patch 135
+        profile = P135_PROFILE                               # its own container, not a subprocess of the manager
 
     if not profile:                                      # IN-PROCESS (reference default) — host subprocess
         # Layer 1 merge (DEBT-B114): the reference image carries NO ML libraries (xgboost, scikit-learn, scipy, torch, …)
@@ -333,8 +463,7 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     # CONTAINER PLACEMENT ------------------------------------------------------------------------------
-    runtime_id = f"ds:airawatdeveloper:runtime/{profile}"
-    cert = _resolve_cert(runtime_id)
+    runtime_id, cert = _p136_runtime(profile)          # patch 136: the provider's namespace (airawatplatform first)
     if not cert or not (cert.get("conformance") or {}).get("verified"):
         return 87, (f"REFUSED (ADR-0051 point-of-use): runtime {runtime_id} is not certified — "
                     f"cannot place {label or component_dir}. Certify the runtime first.")
@@ -380,7 +509,11 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
         secret_env[name] = val
 
     cmd = ["docker", "run", "--rm"]
-    if RUNTIME_NETWORK:                                   # prod: place on the kernel's network → service DNS
+    _l2 = _p138_flags(profile, rmeta)                      # patch 138: L2 confinement for opted-in runtimes
+    cmd += _l2["args"]
+    if _l2["network"]:                                     # patch 138: broker-only network
+        cmd += ["--network", _l2["network"]]
+    elif RUNTIME_NETWORK:                                 # prod: place on the kernel's network → service DNS
         cmd += ["--network", RUNTIME_NETWORK]
     else:                                                # dev (Docker Desktop): reach the host loopback broker
         cmd += ["--add-host", "host.docker.internal:host-gateway"]
@@ -399,7 +532,7 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
     # file is 0600, in the manager's own FS, and unlinked in `finally`. (Values must be single-line — API keys
     # / the GEE service-account JSON already are.)
     import tempfile as _tf
-    allenv = {"AIRAWAT_API": CONTAINER_BROKER_URL, "RUN_TOKEN": run_token, **env, **secret_env}
+    allenv = {"AIRAWAT_API": CONTAINER_BROKER_URL, "RUN_TOKEN": run_token, **env, **secret_env, **_l2["env"]}
     ef = _tf.NamedTemporaryFile("w", prefix="airawat-run-", suffix=".env", delete=False)
     try:
         for k, v in allenv.items():
@@ -491,8 +624,7 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
     # Resolve the image: the certified runtime profile when present+certified (CONFINED), else the dev base image.
     image, confined = CONNECTOR_DEV_IMAGE, False
     if profile:
-        runtime_id = f"ds:airawatdeveloper:runtime/{profile}"
-        cert = _resolve_cert(runtime_id)
+        runtime_id, cert = _p136_runtime(profile)      # patch 136
         runtime_dir = os.path.join(COMPONENTS, "runtimes", profile)
         if cert and (cert.get("conformance") or {}).get("verified") and os.path.isfile(os.path.join(runtime_dir, "meta.yaml")):
             rmeta = _read_meta(runtime_dir)
