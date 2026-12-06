@@ -43,6 +43,30 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 COMPONENTS = os.path.dirname(HERE)                       # …/components (runtimes/ is a sibling)
 
 
+# Safe unpacking (independent review of #28, 2026-12-06). The runtime manager runs as root with the Docker socket and
+# unpacks into a HOST directory, so an archive may only create regular files and directories: no absolute paths, `..`,
+# links, devices or FIFOs; Python's `data` filter strips setuid/setgid/sticky bits and archive ownership; size and
+# entry count are capped.
+UNPACK_MAX_BYTES = int(os.environ.get("UNPACK_MAX_BYTES", str(200 * 1024 * 1024)))
+UNPACK_MAX_MEMBERS = int(os.environ.get("UNPACK_MAX_MEMBERS", "5000"))
+
+
+def _safe_extract(tf, dest):
+    members, total = [], 0
+    for m in tf.getmembers():
+        if len(members) >= UNPACK_MAX_MEMBERS:
+            raise ValueError("archive has more than %d entries" % UNPACK_MAX_MEMBERS)
+        if m.name.startswith("/") or ".." in m.name.replace("\\", "/").split("/"):
+            raise ValueError("unsafe path in the archive: %s" % m.name)
+        if not (m.isfile() or m.isdir()):
+            raise ValueError("only files and folders are allowed in the archive: %s" % m.name)
+        total += max(0, m.size)
+        if total > UNPACK_MAX_BYTES:
+            raise ValueError("archive unpacks to more than %d MB" % (UNPACK_MAX_BYTES // 1048576))
+        members.append(m)
+    tf.extractall(dest, members=members, filter="data")
+
+
 def _read_meta(component_dir):
     """Minimal meta.yaml reader for the fields the launcher needs — avoids a yaml dependency in the host
     python. Handles top-level scalars, the nested `runtime:` block, and inline `[a, b]` lists."""
@@ -166,7 +190,7 @@ def _fetch_and_verify(cid, source_file_id, cert, filestore_url=None):
             shutil.rmtree(dest, ignore_errors=True)       # never merge over stale bytes
         os.makedirs(dest, exist_ok=True)
         with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
-            tf.extractall(dest)
+            _safe_extract(tf, dest)
     except Exception as e:
         print(f"[launcher] source fetch failed for {cid}: {str(e)[:120]}")
         return None
@@ -302,13 +326,21 @@ P136_PROVIDERS = [x.strip() for x in os.environ.get("RUNTIME_PROVIDERS", "airawa
 
 
 def _p136_runtime(profile):
-    """(runtime_id, certificate) for a runtime profile — the first provider with a verified certificate; else
-    (the first provider's id, None) so the refusal names where the runtime should be certified."""
+    """(runtime_id, certificate) for a runtime profile — the first provider with a verified certificate, preferring one
+    whose evidence matches the runtime source on disk (so a newer provider's certificate does not shadow the one that
+    certifies the bytes actually present); else (the first provider's id, None) so the refusal names where to certify."""
+    rdir = os.path.join(COMPONENTS, "runtimes", profile)
+    on_disk = _dir_digest(rdir) if os.path.isfile(os.path.join(rdir, "meta.yaml")) else None
+    first = None
     for prov in P136_PROVIDERS:
         rid = f"ds:{prov}:runtime/{profile}"
         cert = _resolve_cert(rid)
         if cert and (cert.get("conformance") or {}).get("verified"):
-            return rid, cert
+            if on_disk is None or not cert.get("evidence_digest") or cert["evidence_digest"] == on_disk:
+                return rid, cert
+            first = first or (rid, cert)
+    if first:
+        return first
     return f"ds:{P136_PROVIDERS[0] if P136_PROVIDERS else 'airawatplatform'}:runtime/{profile}", None
 
 
@@ -318,14 +350,16 @@ P138_DEFAULTS = {"memory": os.environ.get("L2_MEMORY", "4g"), "cpus": os.environ
                  "pids": os.environ.get("L2_PIDS", "512")}
 
 
-def _p138_flags(profile, rmeta):
+def _p138_flags(profile, rmeta, force=False):
     """patch 138: the docker arguments, network and environment for a runtime profile — empty unless opted in."""
     none = {"args": [], "network": "", "env": {}}
     try:
         names = {l.strip() for l in open(P138_FILE) if l.strip() and not l.lstrip().startswith("#")}
     except OSError:
-        return none
-    if not profile or not (profile in names or "*" in names):
+        if not force:
+            return none
+        names = set()
+    if not profile or not (force or profile in names or "*" in names):
         return none
     lim = dict(P138_DEFAULTS, **{k: str(v) for k, v in ((rmeta or {}).get("limits") or {}).items() if k in P138_DEFAULTS})
     args = ["--user", "65534:65534", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=1g",
@@ -373,35 +407,36 @@ def place_dev(run_token, env=None, *, cid, source_file_id, label=""):
         return 87, "REFUSED (dev sandbox): could not fetch the draft source: %s" % str(e)[:160]
     if "sha2-256:" + hashlib.sha256(blob or b"").hexdigest() != source_file_id:
         return 87, "REFUSED (dev sandbox): the draft source does not match its content id"
-    dest = os.path.join(COMPONENT_CACHE, "_dev", "%s@%s" % (cid.replace(":", "-").replace("/", "-"), source_file_id[9:25]))
-    if not os.path.isfile(os.path.join(dest, "meta.yaml")):
-        tmp = dest + ".tmp-%d" % os.getpid()
-        shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    # A fresh, unique folder per run, removed afterwards: no shared draft cache that could be poisoned, collide between
+    # components or organisations, or be swapped while another run is using it.
+    base = os.path.join(COMPONENT_CACHE, "_dev")
+    os.makedirs(base, exist_ok=True)
+    import tempfile
+    work = tempfile.mkdtemp(prefix="draft-", dir=base)
+    try:
         try:
             with tarfile.open(fileobj=io.BytesIO(blob), mode="r:*") as tf:
-                for m in tf.getmembers():                  # no absolute paths, no escapes, no links
-                    if m.name.startswith("/") or ".." in m.name.split("/") or m.issym() or m.islnk():
-                        raise ValueError("unsafe path in the draft: %s" % m.name)
-                tf.extractall(tmp)
-            root = tmp
+                _safe_extract(tf, work)
+            root = work
             if not os.path.isfile(os.path.join(root, "meta.yaml")):   # tolerate one wrapping directory
-                subs = [os.path.join(tmp, d) for d in os.listdir(tmp) if os.path.isfile(os.path.join(tmp, d, "meta.yaml"))]
+                subs = [os.path.join(work, d) for d in os.listdir(work) if os.path.isfile(os.path.join(work, d, "meta.yaml"))]
                 root = subs[0] if subs else root
             if not os.path.isfile(os.path.join(root, "meta.yaml")):
                 raise ValueError("no meta.yaml in the draft")
-            shutil.rmtree(dest, ignore_errors=True); shutil.move(root, dest)
+            meta = _read_meta(root)
         except Exception as e:
-            shutil.rmtree(tmp, ignore_errors=True)
             return 87, "REFUSED (dev sandbox): %s" % str(e)[:200]
-        shutil.rmtree(tmp, ignore_errors=True)
-    meta = _read_meta(dest)
-    if meta.get("component_id") and meta.get("component_id") != cid:
-        return 87, "REFUSED (dev sandbox): the draft is %s, not %s" % (meta.get("component_id"), cid)
-    env["TENANT"] = tenant                                 # secrets: only the development organisation's own
-    note = "[launcher] dev run of %s in %s — runtime %s (patch 137a)\n" % (
-        cid, tenant, (meta.get("runtime") or {}).get("profile") or P135_PROFILE)
-    rc, out = _place_resolved(dest, run_token, env, label=label or cid, profile_default=P135_PROFILE)
-    return rc, note + (out or "")
+        if meta.get("component_id") != cid:                  # declared AND equal (an empty id skipped the check
+            return 87, "REFUSED (dev sandbox): the draft is %s, not %s" % (   # that decides whose secrets it gets)
+                meta.get("component_id") or "(no component_id)", cid)
+        env["TENANT"] = tenant                               # secrets: only the development organisation's own
+        note = "[launcher] dev run of %s in %s — runtime %s (patch 137a)\n" % (
+            cid, tenant, (meta.get("runtime") or {}).get("profile") or P135_PROFILE)
+        rc, out = _place_resolved(root, run_token, env, label=label or cid, profile_default=P135_PROFILE,
+                                  force_l2=True)             # drafts always run confined, whatever runtime they name
+        return rc, note + (out or "")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def place(component_dir, run_token, env=None, *, label="", cid=None, source_file_id=None, source_origin=None):
@@ -426,7 +461,7 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
     return _place_resolved(component_dir, run_token, env, label=label)
 
 
-def _place_resolved(component_dir, run_token, env, *, label="", profile_default=None):
+def _place_resolved(component_dir, run_token, env, *, label="", profile_default=None, force_l2=False):
     """Run a component whose source dir is already resolved (split of place(); place_dev() shares it)."""
     meta = _read_meta(component_dir)
     entry = meta.get("entrypoint", "run.py")
@@ -509,7 +544,7 @@ def _place_resolved(component_dir, run_token, env, *, label="", profile_default=
         secret_env[name] = val
 
     cmd = ["docker", "run", "--rm"]
-    _l2 = _p138_flags(profile, rmeta)                      # patch 138: L2 confinement for opted-in runtimes
+    _l2 = _p138_flags(profile, rmeta, force=force_l2)      # patch 138: opted-in runtimes; drafts always (force)
     cmd += _l2["args"]
     if _l2["network"]:                                     # patch 138: broker-only network
         cmd += ["--network", _l2["network"]]
@@ -652,6 +687,8 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
         secret_env[sname] = val
 
     cmd = ["docker", "run", "-d", "--name", name, "--restart", "unless-stopped"]
+    if confined:                                             # L2 flags for opted-in runtimes, as on the cold path
+        cmd += _p138_flags(profile, rmeta)["args"]
     if RUNTIME_NETWORK:
         cmd += ["--network", RUNTIME_NETWORK]
     else:
