@@ -52,6 +52,8 @@ UNPACK_MAX_MEMBERS = int(os.environ.get("UNPACK_MAX_MEMBERS", "5000"))
 
 
 def _safe_extract(tf, dest):
+    if os.path.islink(dest) or not os.path.isdir(dest):     # never unpack (or chmod) through a planted link
+        raise ValueError("unpack target is not a plain directory: %s" % dest)
     members, total = [], 0
     for m in tf:                                             # streamed: caps stop a bomb before it is fully read
         if len(members) >= UNPACK_MAX_MEMBERS:
@@ -68,12 +70,14 @@ def _safe_extract(tf, dest):
     # Readable by the confined (non-root, uid 65534) container that mounts it read-only: folders 755, files 644
     # (755 if the archive marked them executable). Nothing gains write access.
     os.chmod(dest, 0o755)
-    for d, dirs, files in os.walk(dest):
+    for d, dirs, files in os.walk(dest):                     # os.walk does not descend into linked directories
         for n in dirs:
-            os.chmod(os.path.join(d, n), 0o755)
+            if not os.path.islink(os.path.join(d, n)):
+                os.chmod(os.path.join(d, n), 0o755)
         for n in files:
             fp = os.path.join(d, n)
-            os.chmod(fp, 0o755 if os.stat(fp).st_mode & 0o111 else 0o644)
+            if not os.path.islink(fp):                      # never change permissions through a link
+                os.chmod(fp, 0o755 if os.lstat(fp).st_mode & 0o111 else 0o644)
 
 
 def _read_meta(component_dir):
@@ -199,6 +203,8 @@ def _fetch_and_verify(cid, source_file_id, cert, filestore_url=None):
                 raise RuntimeError("filestore_url %s is not the declared filestore door (%s)" % (filestore_url, _fsd.base()))
         else:
             blob = _fsd.get(source_file_id, timeout=60)
+        if os.path.islink(dest):
+            os.unlink(dest)                                # a planted link is removed, never followed
         if os.path.isdir(dest):
             shutil.rmtree(dest, ignore_errors=True)       # never merge over stale bytes
         os.makedirs(dest, exist_ok=True)
@@ -703,7 +709,8 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
 
     cmd = ["docker", "run", "-d", "--name", name, "--restart", "unless-stopped"]
     _wl2 = _p138_flags(profile, rmeta) if confined else {"args": [], "env": {}}
-    cmd += _wl2["args"]                                      # L2 flags + environment for opted-in runtimes, as cold
+    cmd += _wl2["args"]                                      # L2 flags + environment for opted-in runtimes. The
+    # network is NOT the L2 broker-only one: a warm connector keeps RUNTIME_NETWORK (it serves and may need egress).
     if RUNTIME_NETWORK:
         cmd += ["--network", RUNTIME_NETWORK]
     else:
@@ -723,7 +730,7 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
     import tempfile as _tf
     allenv = {"AIRAWAT_API": CONTAINER_BROKER_URL, "RUN_TOKEN": run_token,
               "AIRAWAT_CONNECTOR_MODE": "serve", "CONNECTOR_PORT": str(CONNECTOR_PORT),
-              "PYTHONPATH": pythonpath, **_wl2["env"], **env, **secret_env}
+              "PYTHONPATH": pythonpath, **env, **secret_env, **_wl2["env"]}   # L2 values win, as on the cold path
     ef = _tf.NamedTemporaryFile("w", prefix="airawat-warm-", suffix=".env", delete=False)
     try:
         for k, v in allenv.items():
