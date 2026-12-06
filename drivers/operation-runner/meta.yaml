@@ -25,8 +25,11 @@ reads: [integration.operation_request, integration.operation, integration.bindin
 writes: [integration.operation_request]
 egress:                               # the simulated systems service (ADR-0161; staging/development only)
   - { host: sim-systems, rate_per_min: 120, user_agent: "AirawatOS/operation-runner", writes: true }
-secrets: [SOURCE_API_KEY, SIS_API_KEY, ADMISSIONS_API_KEY, LMS_API_KEY, FINANCE_API_KEY, HRMS_API_KEY, PROCUREMENT_API_KEY,
-          RESEARCH_API_KEY, DMS_API_KEY, FACILITIES_API_KEY, LIBRARY_API_KEY]   # one per system (mapping "secret"); the broker injects it, never seen here
+# NO declared secrets (0.3.0): each system's key is stored BY NAME for this component (the mapping's "secret", e.g.
+# FINANCE_API_KEY; set by an administrator) and only the BROKER injects it, per call. A declared secret would be
+# required for every run and handed to the container as an environment variable — the runner must never hold a key,
+# and an organisation connects only the systems it has.
+secrets: []
 config: [MAPPING, MAPPING_JSON, SOURCE_URL, MAX_PER_RUN, MAX_ATTEMPTS]
 scopes:
   - { verb: read,  scope: integration.operation_request }
