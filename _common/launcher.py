@@ -4,7 +4,7 @@
 Given a component directory + a confined run token + env, it EITHER runs the component IN-PROCESS (no
 `runtime.profile` declared — the current reference default) OR PLACES it in its runtime CONTAINER:
 
-  1. resolve  `runtime.profile` → the runtime component `ds:airawatdeveloper:runtime/<profile>`
+  1. resolve  `runtime.profile` → the runtime component `ds:<provider>:runtime/<profile>` (patch 136)
   2. enforce  the runtime's CERTIFICATE at POINT OF USE (ADR-0051) — refuse an uncertified/unverified runtime
   3. inject   declared secrets, materialised from Vault via the secrets service (never logged)
   4. run      `docker run` the certified runtime image with the code mounted READ-ONLY at /drivers, broker as
@@ -41,6 +41,43 @@ TIMEOUT = int(os.environ.get("LAUNCH_TIMEOUT", "1200"))
 ENFORCE_IMAGE = os.environ.get("LAUNCHER_REQUIRE_CERTIFIED_IMAGE", "1") != "0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 COMPONENTS = os.path.dirname(HERE)                       # …/components (runtimes/ is a sibling)
+
+
+# Safe unpacking (independent review of #28, 2026-12-06). The runtime manager runs as root with the Docker socket and
+# unpacks into a HOST directory, so an archive may only create regular files and directories: no absolute paths, `..`,
+# links, devices or FIFOs; Python's `data` filter strips setuid/setgid/sticky bits and archive ownership; size and
+# entry count are capped.
+UNPACK_MAX_BYTES = int(os.environ.get("UNPACK_MAX_BYTES", str(200 * 1024 * 1024)))
+UNPACK_MAX_MEMBERS = int(os.environ.get("UNPACK_MAX_MEMBERS", "5000"))
+
+
+def _safe_extract(tf, dest):
+    if os.path.islink(dest) or not os.path.isdir(dest):     # never unpack (or chmod) through a planted link
+        raise ValueError("unpack target is not a plain directory: %s" % dest)
+    members, total = [], 0
+    for m in tf:                                             # streamed: caps stop a bomb before it is fully read
+        if len(members) >= UNPACK_MAX_MEMBERS:
+            raise ValueError("archive has more than %d entries" % UNPACK_MAX_MEMBERS)
+        if m.name.startswith("/") or ".." in m.name.replace("\\", "/").split("/"):
+            raise ValueError("unsafe path in the archive: %s" % m.name)
+        if not (m.isfile() or m.isdir()):
+            raise ValueError("only files and folders are allowed in the archive: %s" % m.name)
+        total += max(0, m.size)
+        if total > UNPACK_MAX_BYTES:
+            raise ValueError("archive unpacks to more than %d MB" % (UNPACK_MAX_BYTES // 1048576))
+        members.append(m)
+    tf.extractall(dest, members=members, filter="data")
+    # Readable by the confined (non-root, uid 65534) container that mounts it read-only: folders 755, files 644
+    # (755 if the archive marked them executable). Nothing gains write access.
+    os.chmod(dest, 0o755)
+    for d, dirs, files in os.walk(dest):                     # os.walk does not descend into linked directories
+        for n in dirs:
+            if not os.path.islink(os.path.join(d, n)):
+                os.chmod(os.path.join(d, n), 0o755)
+        for n in files:
+            fp = os.path.join(d, n)
+            if not os.path.islink(fp):                      # never change permissions through a link
+                os.chmod(fp, 0o755 if os.lstat(fp).st_mode & 0o111 else 0o644)
 
 
 def _read_meta(component_dir):
@@ -145,7 +182,11 @@ def _fetch_and_verify(cid, source_file_id, cert, filestore_url=None):
     import io, tarfile, shutil
     if not source_file_id or not cert:
         return None
-    name = (cid.rsplit("/", 1)[-1] if cid else str(source_file_id).replace(":", "-"))
+    import hashlib as _hl, re as _re
+    if cid:                                                  # the full id: two components sharing a short name never
+        name = _re.sub(r"[^A-Za-z0-9._-]", "-", cid)[:80] + "-" + _hl.sha256(cid.encode()).hexdigest()[:8]   # share a folder
+    else:
+        name = str(source_file_id).replace(":", "-")
     dest = os.path.join(COMPONENT_CACHE, name)
     try:
         # ADR-0124 slice-1c-ii: the filestore gate ENFORCES — attach a svc:filestore token minted as the
@@ -162,11 +203,13 @@ def _fetch_and_verify(cid, source_file_id, cert, filestore_url=None):
                 raise RuntimeError("filestore_url %s is not the declared filestore door (%s)" % (filestore_url, _fsd.base()))
         else:
             blob = _fsd.get(source_file_id, timeout=60)
+        if os.path.islink(dest):
+            os.unlink(dest)                                # a planted link is removed, never followed
         if os.path.isdir(dest):
             shutil.rmtree(dest, ignore_errors=True)       # never merge over stale bytes
         os.makedirs(dest, exist_ok=True)
         with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
-            tf.extractall(dest)
+            _safe_extract(tf, dest)
     except Exception as e:
         print(f"[launcher] source fetch failed for {cid}: {str(e)[:120]}")
         return None
@@ -281,6 +324,142 @@ def _ml_imports(component_dir):
     return sorted(found)
 
 
+# patch 135: components without a runtime may be placed in the certified `standard` runtime — opt-in per component.
+P135_PROFILE = os.environ.get("STANDARD_RUNTIME_PROFILE", "standard")
+
+
+def _p135_standard(cid):
+    """True if this component (name or full id) is on the opt-in list, or the list says `*`. Read on every run."""
+    try:
+        with open(os.path.join(COMPONENTS, "_common", "standard_runtime_for.txt"), encoding="utf-8") as fh:
+            sel = {l.split("#", 1)[0].strip() for l in fh}
+    except OSError:
+        return False
+    sel.discard("")
+    return "*" in sel or cid in sel or cid.rsplit("/", 1)[-1] in sel
+
+
+# patch 136: runtimes are published by platform providers (ADR-0164 §6) — looked up in this order; the first with a
+# VERIFIED certificate wins. `airawatdeveloper` stays only while existing runtimes are re-homed.
+P136_PROVIDERS = [x.strip() for x in os.environ.get("RUNTIME_PROVIDERS", "airawatplatform,airawatdeveloper").split(",") if x.strip()]
+
+
+def _p136_runtime(profile):
+    """(runtime_id, certificate) for a runtime profile — the first provider with a verified certificate, preferring one
+    whose evidence matches the runtime source on disk (so a newer provider's certificate does not shadow the one that
+    certifies the bytes actually present); else (the first provider's id, None) so the refusal names where to certify."""
+    rdir = os.path.join(COMPONENTS, "runtimes", profile)
+    on_disk = _dir_digest(rdir) if os.path.isfile(os.path.join(rdir, "meta.yaml")) else None
+    matching, unproven, first = None, None, None
+    for prov in P136_PROVIDERS:
+        rid = f"ds:{prov}:runtime/{profile}"
+        cert = _resolve_cert(rid)
+        if cert and (cert.get("conformance") or {}).get("verified"):
+            first = first or (rid, cert)
+            if on_disk is None or (cert.get("evidence_digest") and cert["evidence_digest"] == on_disk):
+                matching = matching or (rid, cert)
+            elif not cert.get("evidence_digest"):
+                unproven = unproven or (rid, cert)
+    if matching or unproven or first:
+        return matching or unproven or first
+    return f"ds:{P136_PROVIDERS[0] if P136_PROVIDERS else 'airawatplatform'}:runtime/{profile}", None
+
+
+# patch 138: L2 confinement — which runtime profiles get it (file read per run), and the defaults.
+P138_FILE = os.path.join(HERE, "l2_confinement_for.txt")
+P138_DEFAULTS = {"memory": os.environ.get("L2_MEMORY", "4g"), "cpus": os.environ.get("L2_CPUS", "2"),
+                 "pids": os.environ.get("L2_PIDS", "512")}
+
+
+def _p138_flags(profile, rmeta, force=False):
+    """patch 138: the docker arguments, network and environment for a runtime profile — empty unless opted in."""
+    none = {"args": [], "network": "", "env": {}}
+    try:
+        names = {l.strip() for l in open(P138_FILE) if l.strip() and not l.lstrip().startswith("#")}
+    except OSError:
+        if not force:
+            return none
+        names = set()
+    if not profile or not (force or profile in names or "*" in names):
+        return none
+    lim = dict(P138_DEFAULTS, **{k: str(v) for k, v in ((rmeta or {}).get("limits") or {}).items() if k in P138_DEFAULTS})
+    args = ["--user", "65534:65534", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=1g",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            "--memory", lim["memory"], "--memory-swap", lim["memory"], "--cpus", lim["cpus"], "--pids-limit", lim["pids"]]
+    net = os.environ.get("L2_NETWORK", "")
+    if not net:                                            # or the first line of l2_network.txt (switch without a restart)
+        try:
+            net = next((l.strip() for l in open(os.path.join(HERE, "l2_network.txt")) if l.strip() and not l.startswith("#")), "")
+        except OSError:
+            net = ""
+    return {"args": args, "network": net,
+            "env": {"HOME": "/tmp", "PYTHONDONTWRITEBYTECODE": "1", "AIROS_CONFINEMENT": "L2"}}
+
+
+def _p137_dev_tenant(run_token):
+    """patch 137a: the development organisation this run belongs to, or raise. The broker names the run's organisation
+    from the token (the component cannot forge it); the Network (svc token) says whether it is a development one."""
+    req = urllib.request.Request(CONTAINER_BROKER_URL.rstrip("/") + "/v1/context", headers={"X-Run-Token": run_token})
+    tenant = (json.loads(urllib.request.urlopen(req, timeout=8).read() or b"{}") or {}).get("tenant")
+    if not tenant:
+        raise PermissionError("the run carries no organisation")
+    envname = (_post(NETWORK_URL.rstrip("/") + "/v1/tenants/resolve", {"tenant_id": tenant}, _net_hdr()) or {}).get("environment")
+    if envname != "development":
+        raise PermissionError("organisation %r is %r, not a development organisation" % (tenant, envname))
+    return tenant
+
+
+def place_dev(run_token, env=None, *, cid, source_file_id, label=""):
+    """patch 137a: run a DRAFT (Studio test) in its declared runtime (else `standard`) — never in-process. Returns
+    (rc, output). See the module's port header for the admission, source and secret rules."""
+    import io, tarfile, shutil, hashlib
+    env = {k: str(v) for k, v in (env or {}).items()}
+    try:
+        tenant = _p137_dev_tenant(run_token)
+    except Exception as e:
+        return 87, "REFUSED (dev sandbox): %s — a draft runs only in a development organisation" % str(e)[:200]
+    if not (cid and source_file_id and str(source_file_id).startswith("sha2-256:")):
+        return 87, "REFUSED (dev sandbox): a draft run needs the component id and its staged source id"
+    try:
+        import aos_svc                                   # the launcher's declared filestore door (DEBT-B174)
+        blob = aos_svc.client_for("launcher", principal="launcher",
+                                  tenant=os.environ.get("SERVICE_TENANT", "localdev-operator")).filestore.get(source_file_id, timeout=60)
+    except Exception as e:
+        return 87, "REFUSED (dev sandbox): could not fetch the draft source: %s" % str(e)[:160]
+    if "sha2-256:" + hashlib.sha256(blob or b"").hexdigest() != source_file_id:
+        return 87, "REFUSED (dev sandbox): the draft source does not match its content id"
+    # A fresh, unique folder per run, removed afterwards: no shared draft cache that could be poisoned, collide between
+    # components or organisations, or be swapped while another run is using it.
+    base = os.path.join(COMPONENT_CACHE, "_dev")
+    os.makedirs(base, exist_ok=True)
+    import tempfile
+    work = tempfile.mkdtemp(prefix="draft-", dir=base)
+    try:
+        try:
+            with tarfile.open(fileobj=io.BytesIO(blob), mode="r:*") as tf:
+                _safe_extract(tf, work)
+            root = work
+            if not os.path.isfile(os.path.join(root, "meta.yaml")):   # tolerate one wrapping directory
+                subs = [os.path.join(work, d) for d in os.listdir(work) if os.path.isfile(os.path.join(work, d, "meta.yaml"))]
+                root = subs[0] if subs else root
+            if not os.path.isfile(os.path.join(root, "meta.yaml")):
+                raise ValueError("no meta.yaml in the draft")
+            meta = _read_meta(root)
+        except Exception as e:
+            return 87, "REFUSED (dev sandbox): %s" % str(e)[:200]
+        if meta.get("component_id") != cid:                  # declared AND equal (an empty id skipped the check
+            return 87, "REFUSED (dev sandbox): the draft is %s, not %s" % (   # that decides whose secrets it gets)
+                meta.get("component_id") or "(no component_id)", cid)
+        env["TENANT"] = tenant                               # secrets: only the development organisation's own
+        note = "[launcher] dev run of %s in %s — runtime %s (patch 137a)\n" % (
+            cid, tenant, (meta.get("runtime") or {}).get("profile") or P135_PROFILE)
+        rc, out = _place_resolved(root, run_token, env, label=label or cid, profile_default=P135_PROFILE,
+                                  force_l2=True)             # drafts always run confined, whatever runtime they name
+        return rc, note + (out or "")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def place(component_dir, run_token, env=None, *, label="", cid=None, source_file_id=None, source_origin=None):
     """Run a component. Returns (returncode, output). runtime.profile ⇒ certified container; else in-process.
 
@@ -300,9 +479,16 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
             return 87, (f"REFUSED (universal delivery): could not fetch + digest-verify source for "
                         f"{label or cid or component_dir} from the filestore.")
         component_dir = got
+    return _place_resolved(component_dir, run_token, env, label=label)
+
+
+def _place_resolved(component_dir, run_token, env, *, label="", profile_default=None, force_l2=False):
+    """Run a component whose source dir is already resolved (split of place(); place_dev() shares it)."""
     meta = _read_meta(component_dir)
     entry = meta.get("entrypoint", "run.py")
-    profile = (meta.get("runtime") or {}).get("profile")
+    profile = (meta.get("runtime") or {}).get("profile") or profile_default   # patch 137a: drafts default to standard
+    if not profile and _p135_standard(meta.get("component_id") or os.path.basename(component_dir)):   # patch 135
+        profile = P135_PROFILE                               # its own container, not a subprocess of the manager
 
     if not profile:                                      # IN-PROCESS (reference default) — host subprocess
         # Layer 1 merge (DEBT-B114): the reference image carries NO ML libraries (xgboost, scikit-learn, scipy, torch, …)
@@ -333,8 +519,7 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     # CONTAINER PLACEMENT ------------------------------------------------------------------------------
-    runtime_id = f"ds:airawatdeveloper:runtime/{profile}"
-    cert = _resolve_cert(runtime_id)
+    runtime_id, cert = _p136_runtime(profile)          # patch 136: the provider's namespace (airawatplatform first)
     if not cert or not (cert.get("conformance") or {}).get("verified"):
         return 87, (f"REFUSED (ADR-0051 point-of-use): runtime {runtime_id} is not certified — "
                     f"cannot place {label or component_dir}. Certify the runtime first.")
@@ -380,7 +565,11 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
         secret_env[name] = val
 
     cmd = ["docker", "run", "--rm"]
-    if RUNTIME_NETWORK:                                   # prod: place on the kernel's network → service DNS
+    _l2 = _p138_flags(profile, rmeta, force=force_l2)      # patch 138: opted-in runtimes; drafts always (force)
+    cmd += _l2["args"]
+    if _l2["network"]:                                     # patch 138: broker-only network
+        cmd += ["--network", _l2["network"]]
+    elif RUNTIME_NETWORK:                                 # prod: place on the kernel's network → service DNS
         cmd += ["--network", RUNTIME_NETWORK]
     else:                                                # dev (Docker Desktop): reach the host loopback broker
         cmd += ["--add-host", "host.docker.internal:host-gateway"]
@@ -399,7 +588,7 @@ def place(component_dir, run_token, env=None, *, label="", cid=None, source_file
     # file is 0600, in the manager's own FS, and unlinked in `finally`. (Values must be single-line — API keys
     # / the GEE service-account JSON already are.)
     import tempfile as _tf
-    allenv = {"AIRAWAT_API": CONTAINER_BROKER_URL, "RUN_TOKEN": run_token, **env, **secret_env}
+    allenv = {"AIRAWAT_API": CONTAINER_BROKER_URL, "RUN_TOKEN": run_token, **env, **secret_env, **_l2["env"]}
     ef = _tf.NamedTemporaryFile("w", prefix="airawat-run-", suffix=".env", delete=False)
     try:
         for k, v in allenv.items():
@@ -491,8 +680,7 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
     # Resolve the image: the certified runtime profile when present+certified (CONFINED), else the dev base image.
     image, confined = CONNECTOR_DEV_IMAGE, False
     if profile:
-        runtime_id = f"ds:airawatdeveloper:runtime/{profile}"
-        cert = _resolve_cert(runtime_id)
+        runtime_id, cert = _p136_runtime(profile)      # patch 136
         runtime_dir = os.path.join(COMPONENTS, "runtimes", profile)
         if cert and (cert.get("conformance") or {}).get("verified") and os.path.isfile(os.path.join(runtime_dir, "meta.yaml")):
             rmeta = _read_meta(runtime_dir)
@@ -520,6 +708,9 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
         secret_env[sname] = val
 
     cmd = ["docker", "run", "-d", "--name", name, "--restart", "unless-stopped"]
+    _wl2 = _p138_flags(profile, rmeta) if confined else {"args": [], "env": {}}
+    cmd += _wl2["args"]                                      # L2 flags + environment for opted-in runtimes. The
+    # network is NOT the L2 broker-only one: a warm connector keeps RUNTIME_NETWORK (it serves and may need egress).
     if RUNTIME_NETWORK:
         cmd += ["--network", RUNTIME_NETWORK]
     else:
@@ -539,7 +730,7 @@ def place_warm(component_dir, run_token, env=None, *, name, label="", cid=None,
     import tempfile as _tf
     allenv = {"AIRAWAT_API": CONTAINER_BROKER_URL, "RUN_TOKEN": run_token,
               "AIRAWAT_CONNECTOR_MODE": "serve", "CONNECTOR_PORT": str(CONNECTOR_PORT),
-              "PYTHONPATH": pythonpath, **env, **secret_env}
+              "PYTHONPATH": pythonpath, **env, **secret_env, **_wl2["env"]}   # L2 values win, as on the cold path
     ef = _tf.NamedTemporaryFile("w", prefix="airawat-warm-", suffix=".env", delete=False)
     try:
         for k, v in allenv.items():
