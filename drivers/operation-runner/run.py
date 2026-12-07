@@ -90,21 +90,25 @@ def _put(obj, path, value):
     obj[parts[-1]] = value
 
 
+class Untranslatable(ValueError):
+    """The request cannot be said faithfully in the system's terms (an unknown code, an unreadable date) — it is
+    refused as `invalid` instead of being sent as-is."""
+
+
 def _iso_to(v, fmt):
-    """catalogue date/time (ISO) → the vendor's format."""
-    s = str(v)
-    t = None
-    for f, n in (("%Y-%m-%dT%H:%M:%S", 19), ("%Y-%m-%dT%H:%M", 16), ("%Y-%m-%d", 10)):
-        try:
-            t = time.strptime(s[:n], f); break
-        except ValueError:
-            continue
-    if t is None:
-        return v
+    """catalogue date/time (ISO 8601; an offset or Z is honoured, converted to UTC) → the vendor's format."""
+    import datetime as _dt
+    s = str(v).strip()
+    try:
+        d = _dt.datetime.fromisoformat(s.replace("Z", "+00:00")) if "T" in s else _dt.datetime.strptime(s[:10], "%Y-%m-%d")
+    except ValueError:
+        raise Untranslatable("not an ISO date/time: %r" % (v,))
+    if d.tzinfo is not None:
+        d = d.astimezone(_dt.timezone.utc).replace(tzinfo=None)
     if fmt == "epoch":
         import calendar
-        return calendar.timegm(t)
-    return time.strftime(fmt, t)
+        return calendar.timegm(d.timetuple())
+    return d.strftime(fmt)
 
 
 def _to_iso(v, fmt):
@@ -115,7 +119,7 @@ def _to_iso(v, fmt):
         if fmt == "epoch":
             return _now(int(float(v)))
         t = time.strptime(str(v), fmt)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError, OSError):   # 1e20 / inf / NaN / garbage: keep the vendor's value
         return v
     return time.strftime("%Y-%m-%dT%H:%M:%SZ" if any(x in fmt for x in ("%H", "%M")) else "%Y-%m-%d", t)
 
@@ -149,18 +153,31 @@ def _val(spec, ctx, side):
     if v in (None, "") and "default" in spec:
         return spec["default"]
     if "codes" in spec and v is not None:
-        v = spec["codes"].get(str(v), spec["codes"].get("*", v))
+        if str(v) in spec["codes"]:
+            v = spec["codes"][str(v)]
+        elif "*" in spec["codes"]:
+            v = spec["codes"]["*"]
+        elif side == "request":                              # never send a value the system's codes do not know
+            raise Untranslatable("%r is not one of %s" % (v, ", ".join(sorted(spec["codes"]))))
     if spec.get("date") and v not in (None, ""):
         v = _iso_to(v, spec["date"]) if side == "request" else _to_iso(v, spec["date"])
     if spec.get("scale") is not None and _num(v) is not None:
         v = _num(v) * spec["scale"]
-    if spec.get("round") is not None and _num(v) is not None:
+    if spec.get("round") is not None and _num(v) is not None and _num(v) == _num(v) and abs(_num(v)) != float("inf"):
         v = round(_num(v), spec["round"]) if spec["round"] else int(round(_num(v)))
     elif spec.get("scale") is not None and isinstance(v, float) and v.is_integer():
         v = int(v)
     if spec.get("type") == "string" and v is not None:
         v = str(v)
     return v
+
+
+def _seg(v):
+    """One URL path segment: percent-encoded, and never empty, '.' or '..' (it would step to another endpoint)."""
+    t = str(v)
+    if t.strip() in ("", ".", ".."):
+        raise Untranslatable("%r cannot be used as a path value" % (t,))
+    return urllib.parse.quote(t, safe="")
 
 
 def build_request(op, req):
@@ -171,7 +188,7 @@ def build_request(op, req):
         pv = {k: _val(s, ctx, "request") for k, s in op["path_params"].items()}
     else:
         pv = dict(ctx["params"])
-    path = op["path"].format(**{k: urllib.parse.quote(str(v), safe="") for k, v in pv.items() if v is not None})
+    path = op["path"].format(**{k: _seg(v) for k, v in pv.items() if v is not None})
     if op.get("request"):
         body = {}
         for vpath, spec in op["request"].items():
@@ -188,6 +205,8 @@ def build_request(op, req):
 def map_response(op, raw, req):
     """The vendor's answer → the catalogue's shape (op.response), or the raw answer when none is configured."""
     r = op.get("response")
+    if isinstance(raw, list) and r and r.get("items") in ("", "."):   # a vendor that answers with a bare JSON array
+        raw = {"__items__": raw}
     if not r or not isinstance(raw, dict):
         return raw if isinstance(raw, dict) else {"text": str(raw)[:500]}
     ctx = {"raw": raw, "request": req, "body": req.get("body") or {}, "params": req.get("params") or {}}
@@ -198,8 +217,12 @@ def map_response(op, raw, req):
         c = dict(ctx, item=rec)
         return {f: _val(s, c, "response") for f, s in r["fields"].items()}
     if "items" in r:
-        items = _get(raw, r["items"]) or []
-        return {"items": [one(x) for x in items if isinstance(x, dict)]}
+        items = raw.get("__items__") if r["items"] in ("", ".") else _get(raw, r["items"])
+        out = {"items": [one(x) for x in (items or []) if isinstance(x, dict)]}
+        for k in ("total", "truncated"):                     # set by fetch_all: never a silent cut
+            if raw.get("__%s__" % k) is not None:
+                out[k] = raw["__%s__" % k]
+        return out
     rec = _get(raw, r["item"]) if r.get("item") else raw
     return one(rec if isinstance(rec, dict) else {})
 
@@ -214,7 +237,7 @@ def outcome_of(m, st, out):
         code = _get(out, ef["code"]) if ef.get("code") else None
         if code is not None and str(code) in (ef.get("outcomes") or {}):
             return ef["outcomes"][str(code)], str(msg or code)
-    msg = str(msg or (out if not isinstance(out, dict) else json.dumps(out)[:200]))
+    msg = str(msg or ("the system answered %s" % st))      # only the mapped message — never the raw vendor body
     if isinstance(st, int):
         oc = (ef.get("by_status") or {}).get(str(st))
         if oc:
@@ -231,13 +254,16 @@ def _send(url, method, body, key, secret):
     system could not be reached; a refusal by the broker itself is reported as ('broker', reason)."""
     inject = {"name": secret, "as": "header", "header": "Authorization", "prefix": "Bearer "}
     try:
+        hdr = {"Content-Type": "application/json", **({"Idempotency-Key": key} if method != "GET" else {})}
         r = _call("/v1/fetch", {"url": url, "method": method, "body": body if method != "GET" else None, "inject": inject,
-                                "headers": {"Idempotency-Key": key, "Content-Type": "application/json"}})
+                                "headers": hdr})
     except urllib.error.HTTPError as e:
         try:
             d = json.loads(e.read()).get("detail")
         except Exception:
             d = str(e)
+        if e.code == 429 or e.code >= 500:                   # busy / unreachable: the system may or may not have it
+            return "unreachable", f"the platform could not complete the call now ({e.code}): {d}", False
         return "broker", f"the platform refused the call ({e.code}): {d}", False
     st = r.get("upstream_status")
     raw = r.get("body") or ""
@@ -256,7 +282,7 @@ def fetch_all(m, op, base, path, q, key, secret):
     q = dict(q)
     if r.get("all_pages") and pg.get("limit_param"):
         q.setdefault(pg["limit_param"], pg.get("page_size", 100))
-    page, offset, cursor = 1, 0, None
+    page, offset, cursor, seen = 1, 0, None, set()
     while True:
         qq = dict(q)
         if r.get("all_pages"):
@@ -270,8 +296,12 @@ def fetch_all(m, op, base, path, q, key, secret):
         st, out, replayed = _send(url, "GET", None, key, secret)
         if not (isinstance(st, int) and 200 <= st < 300) or not r.get("all_pages") or "items" not in r:
             return st, out, replayed
-        got = _get(out, r["items"]) or []
-        items += got
+        got = (out if isinstance(out, list) else None) if r["items"] in ("", ".") else _get(out, r["items"])
+        got = got or []
+        for x in got:                                        # a repeated item (a vendor's duplicate) is kept once
+            sig = json.dumps(x, sort_keys=True, default=str)
+            if sig not in seen:
+                seen.add(sig); items.append(x)
         total = _get(out, pg["total"]) if pg.get("total") else total
         if not got or len(items) >= int(r.get("max_items", 500)):
             break
@@ -281,16 +311,27 @@ def fetch_all(m, op, base, path, q, key, secret):
                 break
             page += 1
         elif style == "offset":
-            offset += len(got)
             nxt = _get(out, pg["next"]) if pg.get("next") else None
-            if (pg.get("next") and nxt in (None, "")) or (total is not None and offset >= int(total)):
+            if pg.get("next"):                               # the vendor says where the next page starts
+                if nxt in (None, "") or _num(nxt) is None or int(_num(nxt)) <= offset:
+                    break
+                offset = int(_num(nxt))
+            else:
+                offset += len(got)
+            if total is not None and offset >= int(total):
                 break
         else:
             cursor = _get(out, pg["next"]) if pg.get("next") else None
             if not cursor:
                 break
+    cap = int(r.get("max_items", 500))
     merged = json.loads(json.dumps(out)) if isinstance(out, dict) else {}
-    _put(merged, r["items"], items[: int(r.get("max_items", 500))])
+    if r["items"] in ("", "."):
+        merged = {"__items__": items[:cap]}
+    else:
+        _put(merged, r["items"], items[:cap])
+    merged["__total__"] = int(total) if _num(total) is not None else len(items)
+    merged["__truncated__"] = len(items) > cap or (total is not None and _num(total) is not None and int(total) > min(len(items), cap))
     return st, merged, replayed
 
 
@@ -381,19 +422,27 @@ def _is_waiting(op, st, out):
 
 
 def poll_one(req, m, op, base, secret):
-    """A waiting request: ask the system how it ended (completion.poll), on the schedule the mapping gives."""
-    c = op["completion"]; w = dict(req.get("wait") or {})
-    if _now() > (w.get("deadline") or ""):
-        _save(req, status="failed", reason=f"the system had not finished after {c.get('max_s', 3600)} s", completed_at=_now())
+    """A waiting request: ask the system how it ended (completion.poll), on the schedule the mapping gives. Past the
+    deadline it still asks ONCE more first — a system that finished just before then is never recorded as failed."""
+    c = op.get("completion")
+    w = dict(req.get("wait") or {})
+    if not c or not (c.get("poll") or {}).get("path"):
+        _save(req, status="failed", reason="the mapping no longer says how to check this system's late answer "
+              "(completion.poll); reference %s — check it in the system" % w.get("reference"), completed_at=_now())
         return "failed"
-    path = c["poll"]["path"].format(ref=urllib.parse.quote(str(w.get("reference") or ""), safe=""),
-                                    **{k: urllib.parse.quote(str(v), safe="") for k, v in (req.get("params") or {}).items()})
+    try:
+        path = c["poll"]["path"].format(ref=_seg(w.get("reference") or ""),
+                                        **{k: _seg(v) for k, v in (req.get("params") or {}).items() if v is not None})
+    except (Untranslatable, KeyError) as e:
+        _save(req, status="failed", reason="cannot check the late answer (%s); reference %s" % (e, w.get("reference")),
+              completed_at=_now())
+        return "failed"
     st, out, _ = _send(base + path, c["poll"].get("method", "GET"), None, req.get("idempotency_key") or req["id"], secret)
     w["checks"] = int(w.get("checks") or 0) + 1
     if isinstance(st, int) and 200 <= st < 300:
         state = str(_get(out, c["field"]))
         if state in [str(x) for x in c.get("done") or []]:
-            _save(req, status="done", result=map_response(dict(op, response=c.get("response") or op.get("response")), out, req),
+            _save(req, status="done", result=_safe_result(dict(op, response=c.get("response") or op.get("response")), out, req),
                   wait=w, outcome=None, completed_at=_now())
             return "done"
         if state in [str(x) for x in c.get("failed") or []]:
@@ -401,9 +450,23 @@ def poll_one(req, m, op, base, secret):
             _save(req, status="rejected", outcome="conflict", wait=w, reason=f"the system did not complete it — {why}",
                   completed_at=_now())
             return "rejected"
+    if _now() > (w.get("deadline") or ""):                   # asked once more past the deadline — still not finished
+        _save(req, status="failed", wait=w, completed_at=_now(),
+              reason=("not confirmed: the system accepted it but had not finished after %s s — reference %s; check it "
+                      "in the system before asking again" % (c.get("max_s", 3600), w.get("reference"))))
+        return "failed"
     w["next_check_at"] = _now(time.time() + int(c.get("every_s", 60)))
     _save(req, wait=w, last_error=None if isinstance(st, int) and st < 300 else f"poll {st}")
     return "waiting"
+
+
+def _safe_result(op, out, req):
+    """The answer in catalogue terms — and if the vendor's answer cannot be translated, the request is still DONE
+    (the system did it): the result says what could not be read instead of the request failing and being resent."""
+    try:
+        return map_response(op, out, req)
+    except Exception as e:                                   # a broken vendor value must never turn an applied write
+        return {"mapping_error": "%s: %s" % (type(e).__name__, str(e)[:160])}   # into failed / resent
 
 
 def run_one(req, m, base, max_attempts, sysop):
@@ -419,12 +482,19 @@ def run_one(req, m, base, max_attempts, sysop):
     except KeyError as e:
         _save(req, status="rejected", outcome="invalid", reason=f"missing value for {e.args[0]}", completed_at=_now())
         return "rejected"
+    except Untranslatable as e:
+        _save(req, status="rejected", outcome="invalid", reason=f"cannot be said in the system's terms: {e}", completed_at=_now())
+        return "rejected"
     key = req.get("idempotency_key") or req["id"]
     attempts = int(req.get("attempts") or 0)
     read = op["method"] == "GET"
+    # A request found "sent" was interrupted between sending and recording the answer: it ALWAYS gets one more send
+    # (same idempotency key — the system replays its first answer), even past MAX_ATTEMPTS — never "failed" unasked.
+    resend = req.get("status") == "sent"
     for i in range(int(op.get("tries", 3))):
-        if attempts >= max_attempts:
+        if attempts >= max_attempts and not resend:
             break
+        resend = False
         attempts += 1
         _save(req, status="sent", attempts=attempts, idempotency_key=key)
         if read:
@@ -433,14 +503,14 @@ def run_one(req, m, base, max_attempts, sysop):
             url = base + path + ("?" + urllib.parse.urlencode(q) if q else "")
             st, out, replayed = _send(url, op["method"], body, key, secret)
         if isinstance(st, int) and 200 <= st < 300:
-            result = map_response(op, out, req)
+            result = _safe_result(op, out, req)
             if _is_waiting(op, st, out):
                 return _start_wait(req, op, out, result)
             _save(req, status="done", result=result, replayed=replayed, outcome=None, last_error=None, reason=None, completed_at=_now())
             return "done"
         if st == "broker":
             _save(req, status="failed", last_error=out, reason=out, completed_at=_now()); return "failed"
-        oc, msg = outcome_of(m, st, out)
+        oc, msg = outcome_of(m, st if st != "unreachable" else "unreachable", out if st != "unreachable" else {"error": out})
         if oc != "retry_later":
             return _reject(req, oc, msg, m, st)
         _save(req, status="pending", outcome="retry_later", last_error=f"{st}: {msg}")
