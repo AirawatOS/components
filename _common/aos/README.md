@@ -17,6 +17,51 @@ def assess(body):
 HANDLERS = engine.handlers()       # app_host finds this unchanged
 ```
 
+## Asking a system of record — `ctx.operation` (0.1.0a5, ADR-0161)
+
+Name a **catalogue operation**, never a system. The organisation's binding picks the system, the Operation Runner
+translates the request into that system's format, sends it through the broker (its key injected there, never seen by
+you), retries only what is temporary and records the outcome in catalogue terms.
+
+```python
+from aos import driver, ctx
+
+@driver.main
+def run():
+    for award in ctx.query("education.scholarship_award", {"status": "approved"}):
+        op = ctx.operation("finance.commit_budget",
+                           body={"cost_centre": "CC-7100", "amount": award["amount"], "reference": award["award_no"]},
+                           key=award["award_no"])   # ALWAYS a key for a change: same key → the same request, never a 2nd
+        op.refresh()                                # the runner works on its schedule: look again next run
+        if op.ok:
+            ctx.update(award["id"], status="funded", commitment_id=op.result["commitment_id"])
+        elif op.finished:                           # rejected (refused) or failed (gave up)
+            ctx.route_to("finance.officer", "Budget not committed for %s" % award["award_no"], body=op.reason)
+        # pending / waiting: nothing to do — the next run looks again (the key keeps it ONE request)
+```
+
+- **Key.** The request id — and the idempotency key the system receives — is a hash of the exact operation name +
+  key, so a retry or re-run returns the same request. Without a key every call files a NEW request: fine for a read,
+  wrong for a change in a driver that runs again. Two workers using the same key at the same instant can both write
+  the request (no create-if-absent in the kernel yet); the system still receives one idempotency key, so it acts once.
+- **`op.raise_for_outcome()`** returns the result when done, raises `Permanent` when refused or failed, `Temporary`
+  while not finished. A `failed` request (it gave up after temporary failures) is re-filed only on purpose:
+  `ctx.operation(..., key=…, retry_failed=True)`; a `rejected` one never — fix the request.
+
+| `op.status` | meaning |
+|---|---|
+| `pending` / `sent` | filed; the runner has not finished it |
+| `waiting` | the system accepted it and finishes it later (the runner checks back) |
+| `done` | `op.result` is the answer, in catalogue field names |
+| `rejected` | refused — `op.outcome` is `invalid`, `not_permitted`, `not_found` or `conflict`; `op.reason` says why |
+| `failed` | gave up after temporary failures, or the platform refused the call |
+
+The component's `scopes` need `write` + `read` on `integration.operation_request` (derived: the SDK records them).
+The operations a component asks for are observed in `aos.OPERATIONS`. Offline tests answer like the runner:
+`Ctx.in_memory(operations={"finance.get_budget": {"status": "done", "result": {...}}})` or a callable
+`(operation, params, body) → {status, result, outcome, reason}`; without it a request stays `pending`.
+Self-test: `selftest_operation.py`.
+
 ## What P1 proves (see the design proposal + harness)
 - **Behavioural equivalence** — `components/engines/effectiveness-engine-aos/` is a
   faithful rewrite of the hand-written `effectiveness-engine`; identical output on the
