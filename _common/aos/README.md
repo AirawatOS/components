@@ -17,6 +17,43 @@ def assess(body):
 HANDLERS = engine.handlers()       # app_host finds this unchanged
 ```
 
+## Asking a system of record — `ctx.operation` (0.1.0a5, ADR-0161)
+
+Name a **catalogue operation**, never a system. The organisation's binding picks the system, the Operation Runner
+translates the request into that system's format, sends it through the broker (its key injected there, never seen by
+you), retries only what is temporary and records the outcome in catalogue terms.
+
+```python
+from aos import driver, ctx
+
+@driver.main
+def run():
+    op = ctx.operation("finance.commit_budget",
+                       body={"cost_centre": "CC-7100", "amount": 2500, "reference": "SCH-2026-014"},
+                       key="SCH-2026-014")      # same key → the same request, never a second one (retries, re-runs)
+    # The runner works on its schedule: file now, look again in the next run / workflow step …
+    op.refresh()
+    if op.ok:
+        ctx.write({...: op.result["commitment_id"]})
+    elif op.finished:                           # rejected or failed
+        ctx.route_to("finance.officer", "Budget not committed", body=op.reason)
+    # … or wait briefly:  op.wait(timeout_s=60);  or  op.raise_for_outcome()  → result | Permanent | Temporary
+```
+
+| `op.status` | meaning |
+|---|---|
+| `pending` / `sent` | filed; the runner has not finished it |
+| `waiting` | the system accepted it and finishes it later (the runner checks back) |
+| `done` | `op.result` is the answer, in catalogue field names |
+| `rejected` | refused — `op.outcome` is `invalid`, `not_permitted`, `not_found` or `conflict`; `op.reason` says why |
+| `failed` | gave up after temporary failures, or the platform refused the call |
+
+The component's `scopes` need `write` + `read` on `integration.operation_request` (derived: the SDK records them).
+The operations a component asks for are observed in `aos.OPERATIONS`. Offline tests answer like the runner:
+`Ctx.in_memory(operations={"finance.get_budget": {"status": "done", "result": {...}}})` or a callable
+`(operation, params, body) → {status, result, outcome, reason}`; without it a request stays `pending`.
+Self-test: `selftest_operation.py`.
+
 ## What P1 proves (see the design proposal + harness)
 - **Behavioural equivalence** — `components/engines/effectiveness-engine-aos/` is a
   faithful rewrite of the hand-written `effectiveness-engine`; identical output on the

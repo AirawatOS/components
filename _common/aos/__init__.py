@@ -26,12 +26,13 @@ Design notes:
 """
 import os, json, time, base64, hashlib, contextvars, urllib.request, urllib.error
 
-__all__ = ["engine", "driver", "connector", "ConnectorQuery", "ctx", "Ctx", "Reject", "now", "egress", "ingest"]
+__all__ = ["engine", "driver", "connector", "ConnectorQuery", "ctx", "Ctx", "Reject", "now", "egress", "ingest", "Operation"]
 
 # ── observed vocabulary (populated at runtime by Ctx; consumed by aos.meta.derive) ──
 # READS/WRITES → scopes; FILES (put/get) → the meta `files:` declaration; EGRESS → external hosts reached via
 # ctx.fetch (observed); SECRETS → secret names injected via ctx.fetch (observed).
 READS, WRITES, FILES, EGRESS, SECRETS = set(), set(), set(), set(), set()
+OPERATIONS = set()   # catalogue operations a component asks for via ctx.operation (ADR-0161; observed)
 
 # Declared egress policy (module-top `aos.egress(...)`, seen at import so `aos check` derives it): host →
 # {rate_per_min, user_agent, secret, provides, source_ref}. This is what makes meta.egress/secrets/sources a
@@ -198,11 +199,13 @@ class Ctx:
                                             "provision_login", "token") if k in hc})
 
     @classmethod
-    def in_memory(cls, store=None, tenant="you-dev", body=None, fetches=None):
+    def in_memory(cls, store=None, tenant="you-dev", body=None, fetches=None, operations=None):
         """A dict-backed ctx for `aos test` — the whole surface (facts/get/write/write_many/file)
         against an in-process registry, no live services. Same code path a driver runs live.
         `fetches` supplies egress responses offline: a dict url→{status,body,headers} or a callable
-        (url, method, body, inject)→that dict — so a fetch driver is testable without network or fabrication."""
+        (url, method, body, inject)→that dict — so a fetch driver is testable without network or fabrication.
+        `operations` answers ctx.operation offline the way the Operation Runner would: a dict operation→{status,
+        result, outcome, reason} or a callable (operation, params, body)→that dict; without it requests stay pending."""
         store = store if store is not None else {}
         import copy as _copy
         _cp = _copy.deepcopy                        # records go in and come out as copies — like the real platform,
@@ -227,6 +230,8 @@ class Ctx:
                  caps={"kfind_x": lambda schema, target, where=None:      # cross-tenant read, testable offline
                        [o for o in store.values() if o.get("schema") == schema and o.get("tenant") == target]})
         cx._store = store
+        cx._operations = operations                 # ctx.operation answers offline: name → {status, result, outcome,
+                                                    # reason} or a callable (name, params, body) → that (as the runner would)
         cx._blobs = blobs
         return cx
 
@@ -495,6 +500,112 @@ class Ctx:
         """Open a platform.workflow graph case via the one interpreter (ADR-0097)."""
         return self.call("ds:airawatdeveloper:engine/lifecycle-engine", "lifecycle-request",
                          {"workflow": workflow, "payload": payload})
+
+    def operation(self, name, params=None, body=None, *, key=None):
+        """Ask the organisation's systems of record to perform a CATALOGUE operation (ADR-0161) — e.g.
+        `ctx.operation("finance.commit_budget", body={"cost_centre": "CC-7100", "amount": 2500, "reference": "SCH-14"},
+        key="SCH-14")`. Name the operation, never a system: the organisation's binding picks the system and the
+        Operation Runner translates, sends, retries what is temporary and records the outcome.
+
+        Files one integration.operation_request (status pending) and returns an `Operation` handle. With a `key`
+        (a business reference: an award number, an invoice id) the request id is derived from it, so calling again
+        with the same key — a retry, a re-run, a second worker — returns the SAME request and never files a second
+        one; the system also receives it as the idempotency key. Without a key every call is a new request.
+
+        The runner works on its own schedule (or Run now), so a run normally files the request and moves on; check
+        it later with `op.refresh()` (next run, next workflow step) or, for a short wait, `op.wait(timeout_s)`."""
+        if not name or "." not in str(name):
+            raise Permanent("ctx.operation: %r is not a catalogue operation name (domain.operation)" % (name,))
+        if not self.tenant:
+            raise Permanent("ctx.operation: no tenant in this context")
+        OPERATIONS.add(str(name))
+        scope = "integration.operation_request"
+        local = "%s-%s" % (_slug(name), _slug(key) if key is not None else _uuid_hex())
+        rid = "ds:%s:integration/operation_request/%s" % (self.tenant, local)   # the type's id convention
+        if key is not None:
+            have = self.get(rid, scope)
+            if have:
+                same = (have.get("operation") == name and (have.get("params") or {}) == (params or {})
+                        and (have.get("body") or {}) == (body or {}))
+                if not same:
+                    raise Permanent("ctx.operation: key %r was already used for a different request (%s)" % (key, rid))
+                return Operation(self, rid, have)
+        rec = {"schema": scope, "id": rid, "tenant": self.tenant, "operation": str(name),
+               "params": dict(params or {}), "body": dict(body or {}), "status": "pending",
+               "idempotency_key": local if key is not None else None,
+               "requested_by": self.sub or os.environ.get("COMPONENT_ID") or None,
+               "requested_at": now()}
+        rec = {k: v for k, v in rec.items() if v is not None}
+        self.write(rec)
+        sim = getattr(self, "_operations", None)            # Ctx.in_memory(operations=…): answer as the runner would
+        if sim is not None:
+            ans = sim(str(name), rec["params"], rec["body"]) if callable(sim) else (sim or {}).get(str(name))
+            if ans:
+                upd = dict(rec, **ans)
+                if upd.get("status") not in _OP_TERMINAL + ("waiting",):
+                    upd["status"] = "done"
+                self.write(upd); rec = upd
+        return Operation(self, rid, rec)
+
+
+_OP_TERMINAL = ("done", "rejected", "failed")
+
+
+def _uuid_hex():
+    import uuid
+    return uuid.uuid4().hex
+
+
+class Operation:
+    """A filed catalogue-operation request (ctx.operation). Read-only view of the record the runner updates.
+
+        op.status   pending | sent | waiting (the system finishes it later) | done | rejected | failed
+        op.outcome  for a refusal: invalid | not_permitted | not_found | conflict   (retry_later while retrying)
+        op.result   the system's answer in CATALOGUE terms (dict; lists as {"items": [...]})
+        op.reason   the system's reason in plain words, when refused or failed
+        op.finished True once done / rejected / failed       op.ok  True when done
+        op.refresh() re-reads the record;  op.wait(timeout_s) polls until finished (or the time runs out)
+        op.raise_for_outcome() → result when done; raises Permanent (refused) / Temporary (failed, or not yet done)"""
+
+    def __init__(self, cx, rid, rec=None):
+        self._cx, self.id, self._rec = cx, rid, dict(rec or {})
+
+    def refresh(self):
+        got = self._cx.get(self.id, "integration.operation_request")
+        if got:
+            self._rec = dict(got)
+        return self
+
+    status = property(lambda self: self._rec.get("status"))
+    outcome = property(lambda self: self._rec.get("outcome"))
+    result = property(lambda self: self._rec.get("result"))
+    reason = property(lambda self: self._rec.get("reason") or self._rec.get("last_error"))
+    finished = property(lambda self: self.status in _OP_TERMINAL)
+    ok = property(lambda self: self.status == "done")
+
+    def wait(self, timeout_s=60, poll_s=5):
+        """Poll until finished or `timeout_s` passes; returns self (check .finished). It does not make the runner
+        run — it waits for its schedule (or Run now). For long waits, file now and check in a later run/step."""
+        end = time.time() + max(0, timeout_s)
+        while not self.finished:
+            self.refresh()
+            if self.finished or time.time() >= end:
+                break
+            time.sleep(max(0.2, min(poll_s, end - time.time())))
+        return self
+
+    def raise_for_outcome(self):
+        if self.status == "done":
+            return self.result
+        if self.status == "rejected":
+            raise Permanent("%s refused (%s): %s" % (self._rec.get("operation"), self.outcome or "refused", self.reason))
+        if self.status == "failed":
+            raise Temporary("%s failed: %s" % (self._rec.get("operation"), self.reason))
+        raise Temporary("%s not finished yet (status %s)" % (self._rec.get("operation"), self.status))
+
+    def __repr__(self):
+        return "Operation(%s, status=%s%s)" % (self._rec.get("operation"), self.status,
+                                              ", outcome=" + self.outcome if self.outcome else "")
 
 
 class _FileAPI:
