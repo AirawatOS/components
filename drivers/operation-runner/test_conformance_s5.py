@@ -91,7 +91,7 @@ class Broker(BaseHTTPRequestHandler):
 threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", BP), Broker).serve_forever, daemon=True).start()
 RUNMAP = copy.deepcopy(SYSMAP)
 for m in RUNMAP["systems"]:
-    m["paging"]["page_size"] = 7                     # small pages: every list read really spans several pages
+    if m.get("paging"): m["paging"]["page_size"] = 7    # small pages: every list read really spans several pages
 os.environ.update({"AIRAWAT_API": "http://127.0.0.1:%d" % BP, "RUN_TOKEN": "t", "MAX_ATTEMPTS": "4",
                    "MAPPING_JSON": json.dumps(RUNMAP), "MAX_PER_RUN": "500"})
 sys.path.insert(0, HERE); import run  # noqa

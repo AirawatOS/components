@@ -62,6 +62,7 @@ def op(sysname, cat, verb, subject, side, vop, method, path, en, ar, desc, param
 
 
 B = "http://sim-systems:8120/"
+ENVIRONMENTS = ("dev", "staging")          # the simulator's instances (SIM_INSTANCES on sim-systems)
 
 # ---- Admissions & CRM ------------------------------------------------------------------------------------------
 system("admissions", B + "admissions", "ADMISSIONS_API_KEY", {"code": "errorCode", "message": "message"},
@@ -460,6 +461,18 @@ def main():
         json.dump(BIND, f, indent=1, ensure_ascii=False)
     with open(os.path.join(HERE, "simulated-systems.json"), "w") as f:
         json.dump({"systems": list(SYSTEMS.values())}, f, indent=1, ensure_ascii=False)
+    # One mapping per ENVIRONMENT (owner 2026-12-07): each points the nine systems at ITS OWN simulator instance
+    # (sim-systems SIM_INSTANCES, /<instance>/<system>) so tests in one environment never change another's data.
+    # The SIS stays on the shared default instance (record-sync reads it). Production gets the real systems' mapping.
+    for env in ENVIRONMENTS:
+        sysl = []
+        for m in SYSTEMS.values():
+            m2 = json.loads(json.dumps(m))
+            if m2["system"] != "sis":
+                m2["source_url"] = m2["source_url"].replace(B, B + env + "/", 1)
+            sysl.append(m2)
+        with open(os.path.join(HERE, "simulated-systems.%s.json" % env), "w") as f:
+            json.dump({"systems": sysl}, f, indent=1, ensure_ascii=False)
     names = [c["name"] for c in CAT]
     assert len(names) == len(set(names)), "duplicate catalogue names"
     print("catalogue %d operations · bindings %d · %d systems" % (len(CAT), len(BIND), len(SYSTEMS)))
