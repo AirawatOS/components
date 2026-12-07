@@ -1,0 +1,401 @@
+[
+ {
+  "operation": "education.get_application",
+  "system": "admissions",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetApplication",
+  "note": "simulated admissions (staging/development)"
+ },
+ {
+  "operation": "education.search_applications",
+  "system": "admissions",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "SearchApplications",
+  "note": "simulated admissions (staging/development)"
+ },
+ {
+  "operation": "education.update_application_status",
+  "system": "admissions",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "UpdateApplicationStatus",
+  "note": "simulated admissions (staging/development)"
+ },
+ {
+  "operation": "education.create_admission_offer",
+  "system": "admissions",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CreateAdmissionOffer",
+  "note": "simulated admissions (staging/development)"
+ },
+ {
+  "operation": "education.log_enquiry",
+  "system": "admissions",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "LogEnquiry",
+  "note": "simulated admissions (staging/development)"
+ },
+ {
+  "operation": "education.get_enquiry",
+  "system": "admissions",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetEnquiry",
+  "note": "simulated admissions (staging/development)"
+ },
+ {
+  "operation": "education.get_course",
+  "system": "lms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetCourse",
+  "note": "simulated lms (staging/development)"
+ },
+ {
+  "operation": "education.get_learning_activity",
+  "system": "lms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetLearningActivity",
+  "note": "simulated lms (staging/development)"
+ },
+ {
+  "operation": "education.get_assessment_results",
+  "system": "lms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetAssessmentResults",
+  "note": "simulated lms (staging/development)"
+ },
+ {
+  "operation": "education.list_submissions",
+  "system": "lms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "ListSubmissions",
+  "note": "simulated lms (staging/development)"
+ },
+ {
+  "operation": "education.record_assessment_result",
+  "system": "lms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "RecordAssessmentResult",
+  "note": "simulated lms (staging/development)"
+ },
+ {
+  "operation": "finance.get_budget",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetBudget",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.check_budget_availability",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CheckBudgetAvailability",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.get_invoice",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetInvoice",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.get_invoice_lines",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetInvoiceLines",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.list_invoices",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "ListInvoices",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.get_payment_status",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetPaymentStatus",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.get_fee_account",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetFeeAccount",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.commit_budget",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CommitBudget",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.record_fee_payment",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "RecordFeePayment",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "finance.create_payment_request",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CreatePaymentRequest",
+  "note": "simulated finance (staging/development)"
+ },
+ {
+  "operation": "hr.get_employee",
+  "system": "hrms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetEmployee",
+  "note": "simulated hrms (staging/development)"
+ },
+ {
+  "operation": "hr.search_employees",
+  "system": "hrms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "SearchEmployees",
+  "note": "simulated hrms (staging/development)"
+ },
+ {
+  "operation": "hr.get_leave_balance",
+  "system": "hrms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetLeaveBalance",
+  "note": "simulated hrms (staging/development)"
+ },
+ {
+  "operation": "hr.get_candidate",
+  "system": "hrms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetCandidate",
+  "note": "simulated hrms (staging/development)"
+ },
+ {
+  "operation": "hr.create_employee_record",
+  "system": "hrms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CreateEmployeeRecord",
+  "note": "simulated hrms (staging/development)"
+ },
+ {
+  "operation": "hr.request_leave",
+  "system": "hrms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "RequestLeave",
+  "note": "simulated hrms (staging/development)"
+ },
+ {
+  "operation": "hr.add_to_payroll",
+  "system": "hrms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "AddToPayroll",
+  "note": "simulated hrms (staging/development)"
+ },
+ {
+  "operation": "procurement.get_supplier",
+  "system": "procurement",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetSupplier",
+  "note": "simulated procurement (staging/development)"
+ },
+ {
+  "operation": "procurement.get_purchase_order",
+  "system": "procurement",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetPurchaseOrder",
+  "note": "simulated procurement (staging/development)"
+ },
+ {
+  "operation": "procurement.get_purchase_order_lines",
+  "system": "procurement",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetPurchaseOrderLines",
+  "note": "simulated procurement (staging/development)"
+ },
+ {
+  "operation": "procurement.list_open_purchase_orders",
+  "system": "procurement",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "ListOpenPurchaseOrders",
+  "note": "simulated procurement (staging/development)"
+ },
+ {
+  "operation": "procurement.get_goods_receipt",
+  "system": "procurement",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetGoodsReceipt",
+  "note": "simulated procurement (staging/development)"
+ },
+ {
+  "operation": "procurement.create_purchase_requisition",
+  "system": "procurement",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CreatePurchaseRequisition",
+  "note": "simulated procurement (staging/development)"
+ },
+ {
+  "operation": "procurement.record_goods_receipt",
+  "system": "procurement",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "RecordGoodsReceipt",
+  "note": "simulated procurement (staging/development)"
+ },
+ {
+  "operation": "research.get_grant",
+  "system": "research",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetGrant",
+  "note": "simulated research (staging/development)"
+ },
+ {
+  "operation": "research.get_research_project",
+  "system": "research",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetResearchProject",
+  "note": "simulated research (staging/development)"
+ },
+ {
+  "operation": "research.get_publication_records",
+  "system": "research",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetPublicationRecords",
+  "note": "simulated research (staging/development)"
+ },
+ {
+  "operation": "research.get_ethics_application",
+  "system": "research",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetEthicsApplication",
+  "note": "simulated research (staging/development)"
+ },
+ {
+  "operation": "research.create_grant_application",
+  "system": "research",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CreateGrantApplication",
+  "note": "simulated research (staging/development)"
+ },
+ {
+  "operation": "research.submit_ethics_application",
+  "system": "research",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "SubmitEthicsApplication",
+  "note": "simulated research (staging/development)"
+ },
+ {
+  "operation": "documents.search_documents",
+  "system": "dms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "SearchDocuments",
+  "note": "simulated dms (staging/development)"
+ },
+ {
+  "operation": "documents.get_document",
+  "system": "dms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetDocument",
+  "note": "simulated dms (staging/development)"
+ },
+ {
+  "operation": "documents.get_document_metadata",
+  "system": "dms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetDocumentMetadata",
+  "note": "simulated dms (staging/development)"
+ },
+ {
+  "operation": "documents.store_document",
+  "system": "dms",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "StoreDocument",
+  "note": "simulated dms (staging/development)"
+ },
+ {
+  "operation": "facilities.get_asset",
+  "system": "facilities",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetAsset",
+  "note": "simulated facilities (staging/development)"
+ },
+ {
+  "operation": "facilities.check_room_availability",
+  "system": "facilities",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CheckRoomAvailability",
+  "note": "simulated facilities (staging/development)"
+ },
+ {
+  "operation": "facilities.get_ticket",
+  "system": "facilities",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetTicket",
+  "note": "simulated facilities (staging/development)"
+ },
+ {
+  "operation": "facilities.create_maintenance_request",
+  "system": "facilities",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CreateMaintenanceRequest",
+  "note": "simulated facilities (staging/development)"
+ },
+ {
+  "operation": "facilities.create_it_service_request",
+  "system": "facilities",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "CreateITServiceRequest",
+  "note": "simulated facilities (staging/development)"
+ },
+ {
+  "operation": "facilities.book_room",
+  "system": "facilities",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "BookRoom",
+  "note": "simulated facilities (staging/development)"
+ },
+ {
+  "operation": "facilities.provision_it_account",
+  "system": "facilities",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "ProvisionITAccount",
+  "note": "simulated facilities (staging/development)"
+ },
+ {
+  "operation": "library.search_catalogue",
+  "system": "library",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "SearchCatalogue",
+  "note": "simulated library (staging/development)"
+ },
+ {
+  "operation": "library.get_resource_availability",
+  "system": "library",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetResourceAvailability",
+  "note": "simulated library (staging/development)"
+ },
+ {
+  "operation": "library.get_borrowing_record",
+  "system": "library",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetBorrowingRecord",
+  "note": "simulated library (staging/development)"
+ },
+ {
+  "operation": "library.get_fees",
+  "system": "library",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "GetFees",
+  "note": "simulated library (staging/development)"
+ },
+ {
+  "operation": "library.place_hold",
+  "system": "library",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "PlaceHold",
+  "note": "simulated library (staging/development)"
+ }
+]

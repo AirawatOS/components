@@ -1,0 +1,1639 @@
+[
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.get_application",
+  "tenant": "airawat",
+  "name": "education.get_application",
+  "verb": "registry.read",
+  "subject": "education.application",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "application_id"
+  ],
+  "titles": {
+   "en": "Get an application",
+   "ar": "عرض طلب قبول"
+  },
+  "description": "One admission application and where it stands.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.search_applications",
+  "tenant": "airawat",
+  "name": "education.search_applications",
+  "verb": "registry.query",
+  "subject": "education.application",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "status",
+    "type": "string"
+   },
+   {
+    "name": "programme_id",
+    "type": "string"
+   },
+   {
+    "name": "intake",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Search applications",
+   "ar": "البحث في طلبات القبول"
+  },
+  "description": "Applications by status, programme, intake or applicant name.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.update_application_status",
+  "tenant": "airawat",
+  "name": "education.update_application_status",
+  "verb": "lifecycle.update",
+  "subject": "education.application",
+  "side_effect": "updates",
+  "required_fields": [
+   {
+    "name": "status",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [],
+  "params": [
+   "application_id"
+  ],
+  "titles": {
+   "en": "Change an application's status",
+   "ar": "تغيير حالة طلب القبول"
+  },
+  "description": "Moves an application to its next stage; the admissions system refuses a move it does not allow.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.create_admission_offer",
+  "tenant": "airawat",
+  "name": "education.create_admission_offer",
+  "verb": "registry.write",
+  "subject": "education.admission_offer",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "offer_type",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "conditions",
+    "type": "string"
+   },
+   {
+    "name": "expires_on",
+    "type": "date"
+   }
+  ],
+  "params": [
+   "application_id"
+  ],
+  "titles": {
+   "en": "Make an admission offer",
+   "ar": "إصدار عرض قبول"
+  },
+  "description": "Issues an offer to an application under review or waitlisted; a conditional offer states its conditions.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.log_enquiry",
+  "tenant": "airawat",
+  "name": "education.log_enquiry",
+  "verb": "registry.write",
+  "subject": "education.enquiry",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "channel",
+    "type": "string"
+   },
+   {
+    "name": "subject",
+    "type": "string"
+   },
+   {
+    "name": "contact_email",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "programme_id",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Log an enquiry",
+   "ar": "تسجيل استفسار"
+  },
+  "description": "Records a prospective student's enquiry.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.get_enquiry",
+  "tenant": "airawat",
+  "name": "education.get_enquiry",
+  "verb": "registry.read",
+  "subject": "education.enquiry",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "enquiry_id"
+  ],
+  "titles": {
+   "en": "Get an enquiry",
+   "ar": "عرض استفسار"
+  },
+  "description": "One enquiry and its status.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.get_course",
+  "tenant": "airawat",
+  "name": "education.get_course",
+  "verb": "registry.read",
+  "subject": "education.course",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "course_id"
+  ],
+  "titles": {
+   "en": "Get a course (learning)",
+   "ar": "عرض مقرر"
+  },
+  "description": "A course as the learning management system holds it.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.get_learning_activity",
+  "tenant": "airawat",
+  "name": "education.get_learning_activity",
+  "verb": "registry.read",
+  "subject": "education.learning_activity",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "activity_id"
+  ],
+  "titles": {
+   "en": "Get a learning activity",
+   "ar": "عرض نشاط تعليمي"
+  },
+  "description": "An assignment or quiz: its course, due date and maximum grade.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.get_assessment_results",
+  "tenant": "airawat",
+  "name": "education.get_assessment_results",
+  "verb": "registry.query",
+  "subject": "education.submission",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "course_id",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "student_id"
+  ],
+  "titles": {
+   "en": "Get a student's assessment results",
+   "ar": "عرض نتائج تقييم الطالب"
+  },
+  "description": "A student's submissions and grades, optionally for one course.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.list_submissions",
+  "tenant": "airawat",
+  "name": "education.list_submissions",
+  "verb": "registry.query",
+  "subject": "education.submission",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "student_id",
+    "type": "string"
+   },
+   {
+    "name": "status",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "activity_id"
+  ],
+  "titles": {
+   "en": "List an activity's submissions",
+   "ar": "عرض تسليمات نشاط"
+  },
+  "description": "Submissions for one activity, optionally one student's or by status.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/education.record_assessment_result",
+  "tenant": "airawat",
+  "name": "education.record_assessment_result",
+  "verb": "registry.write",
+  "subject": "education.assessment_result",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "student_id",
+    "type": "string"
+   },
+   {
+    "name": "grade",
+    "type": "number"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "feedback",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "activity_id"
+  ],
+  "titles": {
+   "en": "Record an assessment result",
+   "ar": "تسجيل نتيجة تقييم"
+  },
+  "description": "Records a student's grade for an activity; recording the same student's result again changes nothing.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.get_budget",
+  "tenant": "airawat",
+  "name": "finance.get_budget",
+  "verb": "registry.read",
+  "subject": "finance.budget",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "cost_centre"
+  ],
+  "titles": {
+   "en": "Get a budget",
+   "ar": "عرض الميزانية"
+  },
+  "description": "A cost centre's budget for the year: total, committed, spent and available.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.check_budget_availability",
+  "tenant": "airawat",
+  "name": "finance.check_budget_availability",
+  "verb": "registry.read",
+  "subject": "finance.budget",
+  "side_effect": "none",
+  "required_fields": [
+   {
+    "name": "amount",
+    "type": "number"
+   }
+  ],
+  "optional_fields": [],
+  "params": [
+   "cost_centre"
+  ],
+  "titles": {
+   "en": "Check budget availability",
+   "ar": "التحقق من توفر الميزانية"
+  },
+  "description": "Whether a cost centre has at least this amount available.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.get_invoice",
+  "tenant": "airawat",
+  "name": "finance.get_invoice",
+  "verb": "registry.read",
+  "subject": "finance.supplier_invoice",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "invoice_id"
+  ],
+  "titles": {
+   "en": "Get a supplier invoice",
+   "ar": "عرض فاتورة مورد"
+  },
+  "description": "A supplier invoice: supplier, purchase order, dates, total and status.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.get_invoice_lines",
+  "tenant": "airawat",
+  "name": "finance.get_invoice_lines",
+  "verb": "registry.query",
+  "subject": "finance.supplier_invoice_line",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "invoice_id"
+  ],
+  "titles": {
+   "en": "Get an invoice's lines",
+   "ar": "عرض بنود الفاتورة"
+  },
+  "description": "The lines of a supplier invoice, each tied to its purchase-order line.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.list_invoices",
+  "tenant": "airawat",
+  "name": "finance.list_invoices",
+  "verb": "registry.query",
+  "subject": "finance.supplier_invoice",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "status",
+    "type": "string"
+   },
+   {
+    "name": "supplier_id",
+    "type": "string"
+   },
+   {
+    "name": "purchase_order_id",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "List supplier invoices",
+   "ar": "عرض فواتير الموردين"
+  },
+  "description": "Supplier invoices by status, supplier or purchase order.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.get_payment_status",
+  "tenant": "airawat",
+  "name": "finance.get_payment_status",
+  "verb": "registry.read",
+  "subject": "finance.payment",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "invoice_id"
+  ],
+  "titles": {
+   "en": "Get an invoice's payment",
+   "ar": "عرض حالة دفع الفاتورة"
+  },
+  "description": "Whether and when an invoice was paid.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.get_fee_account",
+  "tenant": "airawat",
+  "name": "finance.get_fee_account",
+  "verb": "registry.read",
+  "subject": "finance.fee_account",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "student_id"
+  ],
+  "titles": {
+   "en": "Get a student's fee account",
+   "ar": "عرض حساب رسوم الطالب"
+  },
+  "description": "A student's fees for the term: charged, paid, balance and any hold.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.commit_budget",
+  "tenant": "airawat",
+  "name": "finance.commit_budget",
+  "verb": "registry.write",
+  "subject": "finance.commitment",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "cost_centre",
+    "type": "string"
+   },
+   {
+    "name": "amount",
+    "type": "number"
+   },
+   {
+    "name": "reference",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "description",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Commit budget",
+   "ar": "حجز مبلغ من الميزانية"
+  },
+  "description": "Reserves an amount of a cost centre's budget; refused above what is available.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.record_fee_payment",
+  "tenant": "airawat",
+  "name": "finance.record_fee_payment",
+  "verb": "registry.write",
+  "subject": "finance.fee_payment",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "amount",
+    "type": "number"
+   },
+   {
+    "name": "method",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "reference",
+    "type": "string"
+   },
+   {
+    "name": "paid_on",
+    "type": "date"
+   }
+  ],
+  "params": [
+   "account_id"
+  ],
+  "titles": {
+   "en": "Record a fee payment",
+   "ar": "تسجيل دفعة رسوم"
+  },
+  "description": "Records a payment against a student's fee account; refused above the outstanding balance.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.create_payment_request",
+  "tenant": "airawat",
+  "name": "finance.create_payment_request",
+  "verb": "lifecycle.request",
+  "subject": "finance.payment_request",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "payee_name",
+    "type": "string"
+   },
+   {
+    "name": "amount",
+    "type": "number"
+   },
+   {
+    "name": "cost_centre",
+    "type": "string"
+   },
+   {
+    "name": "purpose",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "payee_reference",
+    "type": "string"
+   },
+   {
+    "name": "approval_reference",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Request a payment",
+   "ar": "طلب صرف دفعة"
+  },
+  "description": "Asks Finance to pay someone from a cost centre's budget. Accepted now and paid (or refused) later; above 50,000 it needs an approval reference.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/hr.get_employee",
+  "tenant": "airawat",
+  "name": "hr.get_employee",
+  "verb": "registry.read",
+  "subject": "hr.employee",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "employee_id"
+  ],
+  "titles": {
+   "en": "Get an employee",
+   "ar": "عرض بيانات موظف"
+  },
+  "description": "An employee's record: position, department, type, start date and status.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/hr.search_employees",
+  "tenant": "airawat",
+  "name": "hr.search_employees",
+  "verb": "registry.query",
+  "subject": "hr.employee",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "department",
+    "type": "string"
+   },
+   {
+    "name": "status",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Search employees",
+   "ar": "البحث عن موظفين"
+  },
+  "description": "Employees by department, status or name.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/hr.get_leave_balance",
+  "tenant": "airawat",
+  "name": "hr.get_leave_balance",
+  "verb": "registry.query",
+  "subject": "hr.leave_balance",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "leave_type",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "employee_id"
+  ],
+  "titles": {
+   "en": "Get leave balances",
+   "ar": "عرض أرصدة الإجازات"
+  },
+  "description": "An employee's leave entitlement, taken and available, in days.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/hr.get_candidate",
+  "tenant": "airawat",
+  "name": "hr.get_candidate",
+  "verb": "registry.read",
+  "subject": "hr.candidate",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "candidate_id"
+  ],
+  "titles": {
+   "en": "Get a candidate",
+   "ar": "عرض بيانات مرشح"
+  },
+  "description": "A job candidate, the position applied for and their stage.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/hr.create_employee_record",
+  "tenant": "airawat",
+  "name": "hr.create_employee_record",
+  "verb": "registry.write",
+  "subject": "hr.employee",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "position_id",
+    "type": "string"
+   },
+   {
+    "name": "start_date",
+    "type": "date"
+   },
+   {
+    "name": "employment_type",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "name_ar",
+    "type": "string"
+   },
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "candidate_id",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Create an employee record",
+   "ar": "إنشاء سجل موظف"
+  },
+  "description": "Creates the employee record for a new hire into a vacant position; creating it again for the same candidate changes nothing.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/hr.request_leave",
+  "tenant": "airawat",
+  "name": "hr.request_leave",
+  "verb": "lifecycle.request",
+  "subject": "hr.leave_request",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "leave_type",
+    "type": "string"
+   },
+   {
+    "name": "start_date",
+    "type": "date"
+   },
+   {
+    "name": "end_date",
+    "type": "date"
+   },
+   {
+    "name": "days",
+    "type": "number"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "comment",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "employee_id"
+  ],
+  "titles": {
+   "en": "Request leave",
+   "ar": "طلب إجازة"
+  },
+  "description": "Requests leave in days; refused beyond the employee's balance.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/hr.add_to_payroll",
+  "tenant": "airawat",
+  "name": "hr.add_to_payroll",
+  "verb": "registry.write",
+  "subject": "hr.payroll_enrolment",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "pay_group",
+    "type": "string"
+   },
+   {
+    "name": "annual_salary",
+    "type": "number"
+   },
+   {
+    "name": "bank_account_reference",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "effective_from",
+    "type": "date"
+   }
+  ],
+  "params": [
+   "employee_id"
+  ],
+  "titles": {
+   "en": "Add to payroll",
+   "ar": "الإضافة إلى كشف الرواتب"
+  },
+  "description": "Enrols an employee in payroll; enrolling the same employee again changes nothing.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/procurement.get_supplier",
+  "tenant": "airawat",
+  "name": "procurement.get_supplier",
+  "verb": "registry.read",
+  "subject": "procurement.supplier",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "supplier_id"
+  ],
+  "titles": {
+   "en": "Get a supplier",
+   "ar": "عرض بيانات مورد"
+  },
+  "description": "A supplier: name, tax number, category, status and payment terms.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/procurement.get_purchase_order",
+  "tenant": "airawat",
+  "name": "procurement.get_purchase_order",
+  "verb": "registry.read",
+  "subject": "procurement.purchase_order",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "purchase_order_id"
+  ],
+  "titles": {
+   "en": "Get a purchase order",
+   "ar": "عرض أمر شراء"
+  },
+  "description": "A purchase order: supplier, cost centre, date, status and total.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/procurement.get_purchase_order_lines",
+  "tenant": "airawat",
+  "name": "procurement.get_purchase_order_lines",
+  "verb": "registry.query",
+  "subject": "procurement.purchase_order_line",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "purchase_order_id"
+  ],
+  "titles": {
+   "en": "Get a purchase order's lines",
+   "ar": "عرض بنود أمر الشراء"
+  },
+  "description": "What was ordered: quantity and unit price per line.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/procurement.list_open_purchase_orders",
+  "tenant": "airawat",
+  "name": "procurement.list_open_purchase_orders",
+  "verb": "registry.query",
+  "subject": "procurement.purchase_order",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "supplier_id",
+    "type": "string"
+   },
+   {
+    "name": "cost_centre",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "List open purchase orders",
+   "ar": "عرض أوامر الشراء المفتوحة"
+  },
+  "description": "Open purchase orders, optionally one supplier's or one cost centre's.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/procurement.get_goods_receipt",
+  "tenant": "airawat",
+  "name": "procurement.get_goods_receipt",
+  "verb": "registry.query",
+  "subject": "procurement.goods_receipt",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "purchase_order_id"
+  ],
+  "titles": {
+   "en": "Get goods receipts",
+   "ar": "عرض إيصالات الاستلام"
+  },
+  "description": "What has been received against a purchase order, per line.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/procurement.create_purchase_requisition",
+  "tenant": "airawat",
+  "name": "procurement.create_purchase_requisition",
+  "verb": "lifecycle.request",
+  "subject": "procurement.requisition",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "cost_centre",
+    "type": "string"
+   },
+   {
+    "name": "description",
+    "type": "string"
+   },
+   {
+    "name": "quantity",
+    "type": "number"
+   },
+   {
+    "name": "estimated_unit_price",
+    "type": "number"
+   },
+   {
+    "name": "requested_by",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "needed_by",
+    "type": "date"
+   },
+   {
+    "name": "supplier_id",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Create a purchase requisition",
+   "ar": "إنشاء طلب شراء"
+  },
+  "description": "Asks Procurement to buy something for a cost centre.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/procurement.record_goods_receipt",
+  "tenant": "airawat",
+  "name": "procurement.record_goods_receipt",
+  "verb": "registry.write",
+  "subject": "procurement.goods_receipt",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "line_id",
+    "type": "string"
+   },
+   {
+    "name": "received_quantity",
+    "type": "number"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "received_on",
+    "type": "date"
+   },
+   {
+    "name": "received_by",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "purchase_order_id"
+  ],
+  "titles": {
+   "en": "Record a goods receipt",
+   "ar": "تسجيل استلام بضائع"
+  },
+  "description": "Records goods received against a purchase-order line; refused for an order that is not open or above the quantity ordered.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/research.get_grant",
+  "tenant": "airawat",
+  "name": "research.get_grant",
+  "verb": "registry.read",
+  "subject": "research.grant",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "grant_id"
+  ],
+  "titles": {
+   "en": "Get a grant",
+   "ar": "عرض منحة بحثية"
+  },
+  "description": "A research grant: funder, principal investigator, amount, dates and status.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/research.get_research_project",
+  "tenant": "airawat",
+  "name": "research.get_research_project",
+  "verb": "registry.read",
+  "subject": "research.project",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "project_id"
+  ],
+  "titles": {
+   "en": "Get a research project",
+   "ar": "عرض مشروع بحثي"
+  },
+  "description": "A research project, its grant, lead and phase.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/research.get_publication_records",
+  "tenant": "airawat",
+  "name": "research.get_publication_records",
+  "verb": "registry.query",
+  "subject": "research.publication",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "author_id",
+    "type": "string"
+   },
+   {
+    "name": "project_id",
+    "type": "string"
+   },
+   {
+    "name": "year",
+    "type": "integer"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Get publication records",
+   "ar": "عرض سجلات النشر"
+  },
+  "description": "Publications by author, project or year.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/research.get_ethics_application",
+  "tenant": "airawat",
+  "name": "research.get_ethics_application",
+  "verb": "registry.read",
+  "subject": "research.ethics_application",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "ethics_application_id"
+  ],
+  "titles": {
+   "en": "Get an ethics application",
+   "ar": "عرض طلب موافقة أخلاقية"
+  },
+  "description": "An ethics application and its decision.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/research.create_grant_application",
+  "tenant": "airawat",
+  "name": "research.create_grant_application",
+  "verb": "lifecycle.request",
+  "subject": "research.grant_application",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "name": "funder",
+    "type": "string"
+   },
+   {
+    "name": "principal_investigator_id",
+    "type": "string"
+   },
+   {
+    "name": "requested_amount",
+    "type": "number"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "deadline",
+    "type": "date"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Create a grant application",
+   "ar": "إنشاء طلب منحة"
+  },
+  "description": "Starts a grant application (draft) for a principal investigator.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/research.submit_ethics_application",
+  "tenant": "airawat",
+  "name": "research.submit_ethics_application",
+  "verb": "lifecycle.request",
+  "subject": "research.ethics_application",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "project_id",
+    "type": "string"
+   },
+   {
+    "name": "risk_level",
+    "type": "string"
+   },
+   {
+    "name": "involves_human_participants",
+    "type": "boolean"
+   }
+  ],
+  "optional_fields": [],
+  "params": [],
+  "titles": {
+   "en": "Submit an ethics application",
+   "ar": "تقديم طلب موافقة أخلاقية"
+  },
+  "description": "Submits a project's ethics application; refused while another of its applications is under review.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/documents.search_documents",
+  "tenant": "airawat",
+  "name": "documents.search_documents",
+  "verb": "registry.query",
+  "subject": "documents.document",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "library",
+    "type": "string"
+   },
+   {
+    "name": "content_type",
+    "type": "string"
+   },
+   {
+    "name": "related_reference",
+    "type": "string"
+   },
+   {
+    "name": "title",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Search documents",
+   "ar": "البحث في المستندات"
+  },
+  "description": "Official documents by library, type, related reference or title.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/documents.get_document",
+  "tenant": "airawat",
+  "name": "documents.get_document",
+  "verb": "registry.read",
+  "subject": "documents.document",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "document_id"
+  ],
+  "titles": {
+   "en": "Get a document",
+   "ar": "عرض مستند"
+  },
+  "description": "One official document with its text, where the system holds it.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/documents.get_document_metadata",
+  "tenant": "airawat",
+  "name": "documents.get_document_metadata",
+  "verb": "registry.read",
+  "subject": "documents.document",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "document_id"
+  ],
+  "titles": {
+   "en": "Get a document's metadata",
+   "ar": "عرض بيانات المستند الوصفية"
+  },
+  "description": "A document's properties without its content.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/documents.store_document",
+  "tenant": "airawat",
+  "name": "documents.store_document",
+  "verb": "registry.write",
+  "subject": "documents.document",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "name": "library",
+    "type": "string"
+   },
+   {
+    "name": "content_type",
+    "type": "string"
+   },
+   {
+    "name": "file_name",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "related_reference",
+    "type": "string"
+   },
+   {
+    "name": "classification",
+    "type": "string"
+   },
+   {
+    "name": "language",
+    "type": "string"
+   },
+   {
+    "name": "text",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Store a document",
+   "ar": "حفظ مستند"
+  },
+  "description": "Files a document in one of the institution's libraries; refused if a file of that name is already there.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/facilities.get_asset",
+  "tenant": "airawat",
+  "name": "facilities.get_asset",
+  "verb": "registry.read",
+  "subject": "facilities.asset",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "asset_id"
+  ],
+  "titles": {
+   "en": "Get an asset",
+   "ar": "عرض أصل"
+  },
+  "description": "An asset: category, model, who has it, where and its status.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/facilities.check_room_availability",
+  "tenant": "airawat",
+  "name": "facilities.check_room_availability",
+  "verb": "registry.query",
+  "subject": "facilities.booking",
+  "side_effect": "none",
+  "required_fields": [
+   {
+    "name": "from",
+    "type": "datetime"
+   },
+   {
+    "name": "to",
+    "type": "datetime"
+   }
+  ],
+  "optional_fields": [],
+  "params": [
+   "room_id"
+  ],
+  "titles": {
+   "en": "Check room availability",
+   "ar": "التحقق من توفر قاعة"
+  },
+  "description": "A room's bookings starting in a time window — none means it is free then.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/facilities.get_ticket",
+  "tenant": "airawat",
+  "name": "facilities.get_ticket",
+  "verb": "registry.read",
+  "subject": "facilities.ticket",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "ticket_id"
+  ],
+  "titles": {
+   "en": "Get a service ticket",
+   "ar": "عرض تذكرة خدمة"
+  },
+  "description": "A maintenance or IT ticket and its status.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/facilities.create_maintenance_request",
+  "tenant": "airawat",
+  "name": "facilities.create_maintenance_request",
+  "verb": "lifecycle.request",
+  "subject": "facilities.ticket",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "summary",
+    "type": "string"
+   },
+   {
+    "name": "category",
+    "type": "string"
+   },
+   {
+    "name": "location",
+    "type": "string"
+   },
+   {
+    "name": "requested_by",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "description",
+    "type": "string"
+   },
+   {
+    "name": "priority",
+    "type": "integer"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Create a maintenance request",
+   "ar": "إنشاء طلب صيانة"
+  },
+  "description": "Opens a maintenance ticket for a location.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/facilities.create_it_service_request",
+  "tenant": "airawat",
+  "name": "facilities.create_it_service_request",
+  "verb": "lifecycle.request",
+  "subject": "facilities.ticket",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "summary",
+    "type": "string"
+   },
+   {
+    "name": "category",
+    "type": "string"
+   },
+   {
+    "name": "requested_by",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "description",
+    "type": "string"
+   },
+   {
+    "name": "location",
+    "type": "string"
+   },
+   {
+    "name": "priority",
+    "type": "integer"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Create an IT service request",
+   "ar": "إنشاء طلب خدمة تقنية"
+  },
+  "description": "Opens an IT service ticket.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/facilities.book_room",
+  "tenant": "airawat",
+  "name": "facilities.book_room",
+  "verb": "registry.write",
+  "subject": "facilities.booking",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "start",
+    "type": "datetime"
+   },
+   {
+    "name": "end",
+    "type": "datetime"
+   },
+   {
+    "name": "booked_for",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "purpose",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "room_id"
+  ],
+  "titles": {
+   "en": "Book a room",
+   "ar": "حجز قاعة"
+  },
+  "description": "Books a room; refused if it clashes with an existing booking or the room cannot be booked.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/facilities.provision_it_account",
+  "tenant": "airawat",
+  "name": "facilities.provision_it_account",
+  "verb": "lifecycle.request",
+  "subject": "facilities.it_account",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "person_id",
+    "type": "string"
+   },
+   {
+    "name": "first_name",
+    "type": "string"
+   },
+   {
+    "name": "last_name",
+    "type": "string"
+   },
+   {
+    "name": "account_type",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "groups",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Provision an IT account",
+   "ar": "إنشاء حساب تقني"
+  },
+  "description": "Asks IT to create a person's account. Accepted now and finished (or failed) later; asking again for the same person changes nothing.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/library.search_catalogue",
+  "tenant": "airawat",
+  "name": "library.search_catalogue",
+  "verb": "registry.query",
+  "subject": "library.title",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [
+   {
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "name": "author",
+    "type": "string"
+   },
+   {
+    "name": "resource_type",
+    "type": "string"
+   },
+   {
+    "name": "language",
+    "type": "string"
+   }
+  ],
+  "params": [],
+  "titles": {
+   "en": "Search the library catalogue",
+   "ar": "البحث في فهرس المكتبة"
+  },
+  "description": "Titles by words in the title or author, type or language.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/library.get_resource_availability",
+  "tenant": "airawat",
+  "name": "library.get_resource_availability",
+  "verb": "registry.query",
+  "subject": "library.item",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "title_id"
+  ],
+  "titles": {
+   "en": "Get a title's availability",
+   "ar": "عرض توفر عنوان"
+  },
+  "description": "The copies of a title, where they are and whether each is available.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/library.get_borrowing_record",
+  "tenant": "airawat",
+  "name": "library.get_borrowing_record",
+  "verb": "registry.query",
+  "subject": "library.loan",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "patron_id"
+  ],
+  "titles": {
+   "en": "Get a borrowing record",
+   "ar": "عرض سجل الاستعارة"
+  },
+  "description": "A patron's loans and whether any are overdue.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/library.get_fees",
+  "tenant": "airawat",
+  "name": "library.get_fees",
+  "verb": "registry.query",
+  "subject": "library.fee",
+  "side_effect": "none",
+  "required_fields": [],
+  "optional_fields": [],
+  "params": [
+   "patron_id"
+  ],
+  "titles": {
+   "en": "Get library fines",
+   "ar": "عرض غرامات المكتبة"
+  },
+  "description": "A patron's library fines, open and closed.",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/library.place_hold",
+  "tenant": "airawat",
+  "name": "library.place_hold",
+  "verb": "lifecycle.request",
+  "subject": "library.hold",
+  "side_effect": "creates",
+  "required_fields": [
+   {
+    "name": "title_id",
+    "type": "string"
+   },
+   {
+    "name": "pickup_location",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [],
+  "params": [
+   "patron_id"
+  ],
+  "titles": {
+   "en": "Place a hold",
+   "ar": "حجز عنوان"
+  },
+  "description": "Reserves a title for a patron; refused while the patron has open fines.",
+  "status": "active"
+ }
+]

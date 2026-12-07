@@ -1,0 +1,2094 @@
+{
+ "systems": [
+  {
+   "system": "admissions",
+   "source_url": "http://sim-systems:8120/staging/admissions",
+   "secret": "ADMISSIONS_API_KEY",
+   "errors": {
+    "code": "errorCode",
+    "message": "message"
+   },
+   "paging": {
+    "style": "cursor",
+    "cursor_param": "pageToken",
+    "limit_param": "pageSize",
+    "next": "nextPageToken",
+    "total": "totalSize"
+   },
+   "operations": {
+    "GetApplication": {
+     "method": "GET",
+     "path": "/applications/{applicationId}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "applicationId": "$params.application_id"
+     },
+     "response": {
+      "fields": {
+       "application_id": "applicationId",
+       "applicant_name": "applicantFirstLast",
+       "applicant_name_ar": "applicantFirstLastAr",
+       "programme_id": "programmeCode",
+       "intake": "intake",
+       "status": {
+        "from": "stage",
+        "codes": {
+         "SUBMITTED": "submitted",
+         "UNDER_REVIEW": "under_review",
+         "WAITLISTED": "waitlisted",
+         "OFFERED": "offered",
+         "ACCEPTED": "accepted",
+         "DECLINED": "declined",
+         "REJECTED": "rejected",
+         "WITHDRAWN": "withdrawn",
+         "ENROLLED": "enrolled"
+        }
+       },
+       "score": "score",
+       "submitted_at": "submittedAt",
+       "student_id": "studentId"
+      }
+     }
+    },
+    "SearchApplications": {
+     "method": "GET",
+     "path": "/applications",
+     "side_effect": "none",
+     "tries": 3,
+     "query": {
+      "stage": {
+       "from": "$body.status",
+       "codes": {
+        "submitted": "SUBMITTED",
+        "under_review": "UNDER_REVIEW",
+        "waitlisted": "WAITLISTED",
+        "offered": "OFFERED",
+        "accepted": "ACCEPTED",
+        "declined": "DECLINED",
+        "rejected": "REJECTED",
+        "withdrawn": "WITHDRAWN",
+        "enrolled": "ENROLLED"
+       }
+      },
+      "programmeCode": "$body.programme_id",
+      "intake": "$body.intake",
+      "applicantFirstLast": "$body.name"
+     },
+     "response": {
+      "items": "records",
+      "fields": {
+       "application_id": "applicationId",
+       "applicant_name": "applicantFirstLast",
+       "applicant_name_ar": "applicantFirstLastAr",
+       "programme_id": "programmeCode",
+       "intake": "intake",
+       "status": {
+        "from": "stage",
+        "codes": {
+         "SUBMITTED": "submitted",
+         "UNDER_REVIEW": "under_review",
+         "WAITLISTED": "waitlisted",
+         "OFFERED": "offered",
+         "ACCEPTED": "accepted",
+         "DECLINED": "declined",
+         "REJECTED": "rejected",
+         "WITHDRAWN": "withdrawn",
+         "ENROLLED": "enrolled"
+        }
+       },
+       "score": "score",
+       "submitted_at": "submittedAt",
+       "student_id": "studentId"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "UpdateApplicationStatus": {
+     "method": "PATCH",
+     "path": "/applications/{applicationId}",
+     "side_effect": "updates",
+     "tries": 3,
+     "path_params": {
+      "applicationId": "$params.application_id"
+     },
+     "request": {
+      "stage": {
+       "from": "$body.status",
+       "codes": {
+        "submitted": "SUBMITTED",
+        "under_review": "UNDER_REVIEW",
+        "waitlisted": "WAITLISTED",
+        "offered": "OFFERED",
+        "accepted": "ACCEPTED",
+        "declined": "DECLINED",
+        "rejected": "REJECTED",
+        "withdrawn": "WITHDRAWN",
+        "enrolled": "ENROLLED"
+       }
+      }
+     },
+     "response": {
+      "fields": {
+       "application_id": "applicationId",
+       "applicant_name": "applicantFirstLast",
+       "applicant_name_ar": "applicantFirstLastAr",
+       "programme_id": "programmeCode",
+       "intake": "intake",
+       "status": {
+        "from": "stage",
+        "codes": {
+         "SUBMITTED": "submitted",
+         "UNDER_REVIEW": "under_review",
+         "WAITLISTED": "waitlisted",
+         "OFFERED": "offered",
+         "ACCEPTED": "accepted",
+         "DECLINED": "declined",
+         "REJECTED": "rejected",
+         "WITHDRAWN": "withdrawn",
+         "ENROLLED": "enrolled"
+        }
+       },
+       "score": "score",
+       "submitted_at": "submittedAt",
+       "student_id": "studentId"
+      }
+     }
+    },
+    "CreateAdmissionOffer": {
+     "method": "POST",
+     "path": "/applications/{applicationId}/offers",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "applicationId": "$params.application_id"
+     },
+     "request": {
+      "offerType": {
+       "from": "$body.offer_type",
+       "codes": {
+        "unconditional": "UNCONDITIONAL",
+        "conditional": "CONDITIONAL"
+       }
+      },
+      "conditions": "$body.conditions",
+      "expiresOn": "$body.expires_on"
+     },
+     "response": {
+      "fields": {
+       "offer_id": "offerId",
+       "application_id": "applicationId",
+       "offer_type": {
+        "from": "offerType",
+        "codes": {
+         "UNCONDITIONAL": "unconditional",
+         "CONDITIONAL": "conditional"
+        }
+       },
+       "status": {
+        "from": "status",
+        "codes": {
+         "ISSUED": "issued"
+        }
+       }
+      }
+     }
+    },
+    "LogEnquiry": {
+     "method": "POST",
+     "path": "/enquiries",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "channel": {
+       "from": "$body.channel",
+       "codes": {
+        "web": "WEB",
+        "email": "EMAIL",
+        "phone": "PHONE",
+        "walk_in": "WALK_IN",
+        "chat": "CHAT"
+       }
+      },
+      "subject": "$body.subject",
+      "contactEmail": "$body.contact_email",
+      "programmeCode": "$body.programme_id"
+     },
+     "response": {
+      "fields": {
+       "enquiry_id": "enquiryId",
+       "status": {
+        "from": "status",
+        "codes": {
+         "OPEN": "open",
+         "ANSWERED": "answered",
+         "CLOSED": "closed"
+        }
+       }
+      }
+     }
+    },
+    "GetEnquiry": {
+     "method": "GET",
+     "path": "/enquiries/{enquiryId}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "enquiryId": "$params.enquiry_id"
+     },
+     "response": {
+      "fields": {
+       "enquiry_id": "enquiryId",
+       "channel": {
+        "from": "channel",
+        "codes": {
+         "WEB": "web",
+         "EMAIL": "email",
+         "PHONE": "phone",
+         "WALK_IN": "walk_in",
+         "CHAT": "chat"
+        }
+       },
+       "subject": "subject",
+       "contact_email": "contactEmail",
+       "status": {
+        "from": "status",
+        "codes": {
+         "OPEN": "open",
+         "ANSWERED": "answered",
+         "CLOSED": "closed"
+        }
+       },
+       "opened_at": "openedAt"
+      }
+     }
+    }
+   }
+  },
+  {
+   "system": "lms",
+   "source_url": "http://sim-systems:8120/staging/lms",
+   "secret": "LMS_API_KEY",
+   "errors": {
+    "code": "errorcode",
+    "message": "message"
+   },
+   "paging": {
+    "style": "offset",
+    "offset_param": "offset",
+    "limit_param": "limit",
+    "next": "nextoffset",
+    "total": "total"
+   },
+   "operations": {
+    "GetCourse": {
+     "method": "GET",
+     "path": "/courses/{courseid}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "courseid": "$params.course_id"
+     },
+     "response": {
+      "fields": {
+       "course_id": "courseid",
+       "title": "fullname",
+       "short_name": "shortname",
+       "programme_id": "programme",
+       "visible": {
+        "from": "visible",
+        "codes": {
+         "1": true,
+         "0": false
+        }
+       }
+      }
+     }
+    },
+    "GetLearningActivity": {
+     "method": "GET",
+     "path": "/activities/{cmid}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "cmid": "$params.activity_id"
+     },
+     "response": {
+      "fields": {
+       "activity_id": "cmid",
+       "course_id": "courseid",
+       "kind": {
+        "from": "modname",
+        "codes": {
+         "assign": "assignment",
+         "quiz": "quiz"
+        }
+       },
+       "name": "name",
+       "due_at": {
+        "from": "duedate",
+        "date": "epoch"
+       },
+       "max_grade": "maxgrade"
+      }
+     }
+    },
+    "GetAssessmentResults": {
+     "method": "GET",
+     "path": "/users/{userid}/submissions",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "userid": "$params.student_id"
+     },
+     "query": {
+      "courseid": "$body.course_id"
+     },
+     "response": {
+      "items": "items",
+      "fields": {
+       "activity_id": "cmid",
+       "course_id": "courseid",
+       "student_id": "userid",
+       "status": {
+        "from": "status",
+        "codes": {
+         "new": "not_submitted",
+         "submitted": "submitted",
+         "graded": "graded"
+        }
+       },
+       "grade": "grade",
+       "submitted_at": {
+        "from": "timemodified",
+        "date": "epoch"
+       },
+       "similarity_pct": "similarity"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "ListSubmissions": {
+     "method": "GET",
+     "path": "/activities/{cmid}/submissions",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "cmid": "$params.activity_id"
+     },
+     "query": {
+      "userid": "$body.student_id",
+      "status": {
+       "from": "$body.status",
+       "codes": {
+        "not_submitted": "new",
+        "submitted": "submitted",
+        "graded": "graded"
+       }
+      }
+     },
+     "response": {
+      "items": "items",
+      "fields": {
+       "activity_id": "cmid",
+       "course_id": "courseid",
+       "student_id": "userid",
+       "status": {
+        "from": "status",
+        "codes": {
+         "new": "not_submitted",
+         "submitted": "submitted",
+         "graded": "graded"
+        }
+       },
+       "grade": "grade",
+       "submitted_at": {
+        "from": "timemodified",
+        "date": "epoch"
+       },
+       "similarity_pct": "similarity"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "RecordAssessmentResult": {
+     "method": "POST",
+     "path": "/activities/{cmid}/results",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "cmid": "$params.activity_id"
+     },
+     "request": {
+      "userid": "$body.student_id",
+      "grade": "$body.grade",
+      "feedback": "$body.feedback"
+     },
+     "response": {
+      "fields": {
+       "result_id": "resultid",
+       "activity_id": "cmid",
+       "student_id": "userid",
+       "grade": "grade"
+      }
+     }
+    }
+   }
+  },
+  {
+   "system": "finance",
+   "source_url": "http://sim-systems:8120/staging/finance",
+   "secret": "FINANCE_API_KEY",
+   "errors": {
+    "code": "error.code",
+    "message": "error.detail"
+   },
+   "paging": {
+    "style": "page",
+    "page_param": "page",
+    "limit_param": "pageSize",
+    "pages": "paging.pageCount",
+    "total": "paging.totalRecords"
+   },
+   "operations": {
+    "GetBudget": {
+     "method": "GET",
+     "path": "/cost-centres/{costCentreCode}/budget",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "costCentreCode": "$params.cost_centre"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "cost_centre": "costCentreCode",
+       "fiscal_year": "fiscalYear",
+       "budget": "budgetAmount",
+       "committed": "committedAmount",
+       "spent": "spentAmount",
+       "available": "availableAmount",
+       "currency": "currency"
+      }
+     }
+    },
+    "CheckBudgetAvailability": {
+     "method": "GET",
+     "path": "/cost-centres/{costCentreCode}/budget",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "costCentreCode": "$params.cost_centre"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "cost_centre": "costCentreCode",
+       "available": "availableAmount",
+       "amount": "$body.amount",
+       "sufficient": {
+        "compare": [
+         "availableAmount",
+         ">=",
+         "$body.amount"
+        ]
+       },
+       "currency": "currency"
+      }
+     }
+    },
+    "GetInvoice": {
+     "method": "GET",
+     "path": "/invoices/{invoiceNo}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "invoiceNo": "$params.invoice_id"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "invoice_id": "invoiceNo",
+       "supplier_id": "supplierCode",
+       "supplier_reference": "supplierInvoiceRef",
+       "purchase_order_id": "poNumber",
+       "invoice_date": {
+        "from": "invoiceDate",
+        "date": "%d/%m/%Y"
+       },
+       "due_date": {
+        "from": "dueDate",
+        "date": "%d/%m/%Y"
+       },
+       "total": "totalAmount",
+       "currency": "currency",
+       "status": {
+        "from": "statusCode",
+        "codes": {
+         "RCVD": "received",
+         "APPR": "approved",
+         "HOLD": "on_hold",
+         "PAID": "paid"
+        }
+       }
+      }
+     }
+    },
+    "GetInvoiceLines": {
+     "method": "GET",
+     "path": "/invoices/{invoiceNo}/lines",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "invoiceNo": "$params.invoice_id"
+     },
+     "response": {
+      "items": "data",
+      "fields": {
+       "line_id": "lineRef",
+       "invoice_id": "invoiceNo",
+       "purchase_order_line_id": "poLineId",
+       "description": "description",
+       "quantity": "quantity",
+       "unit_price": "unitPrice",
+       "amount": "lineAmount"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "ListInvoices": {
+     "method": "GET",
+     "path": "/invoices",
+     "side_effect": "none",
+     "tries": 3,
+     "query": {
+      "statusCode": {
+       "from": "$body.status",
+       "codes": {
+        "received": "RCVD",
+        "approved": "APPR",
+        "on_hold": "HOLD",
+        "paid": "PAID"
+       }
+      },
+      "supplierCode": "$body.supplier_id",
+      "poNumber": "$body.purchase_order_id"
+     },
+     "response": {
+      "items": "data",
+      "fields": {
+       "invoice_id": "invoiceNo",
+       "supplier_id": "supplierCode",
+       "supplier_reference": "supplierInvoiceRef",
+       "purchase_order_id": "poNumber",
+       "invoice_date": {
+        "from": "invoiceDate",
+        "date": "%d/%m/%Y"
+       },
+       "due_date": {
+        "from": "dueDate",
+        "date": "%d/%m/%Y"
+       },
+       "total": "totalAmount",
+       "currency": "currency",
+       "status": {
+        "from": "statusCode",
+        "codes": {
+         "RCVD": "received",
+         "APPR": "approved",
+         "HOLD": "on_hold",
+         "PAID": "paid"
+        }
+       }
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetPaymentStatus": {
+     "method": "GET",
+     "path": "/invoices/{invoiceNo}/payment",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "invoiceNo": "$params.invoice_id"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "payment_id": "paymentRef",
+       "invoice_id": "invoiceNo",
+       "amount": "amount",
+       "paid_on": {
+        "from": "paidOn",
+        "date": "%d/%m/%Y"
+       },
+       "status": {
+        "from": "statusCode",
+        "codes": {
+         "SETTLED": "settled"
+        }
+       }
+      }
+     }
+    },
+    "GetFeeAccount": {
+     "method": "GET",
+     "path": "/students/{studentNo}/fee-account",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "studentNo": "$params.student_id"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "account_id": "accountNo",
+       "student_id": "studentNo",
+       "term": "termCode",
+       "fee": "termFee",
+       "paid": "paidAmount",
+       "balance": "balance",
+       "on_hold": {
+        "from": "holdFlag",
+        "codes": {
+         "Y": true,
+         "N": false
+        }
+       },
+       "currency": "currency"
+      }
+     }
+    },
+    "CommitBudget": {
+     "method": "POST",
+     "path": "/commitments",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "costCentreCode": "$body.cost_centre",
+      "amount": "$body.amount",
+      "reference": "$body.reference",
+      "description": "$body.description"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "commitment_id": "commitmentId",
+       "cost_centre": "costCentreCode",
+       "amount": "amount",
+       "status": {
+        "from": "status",
+        "codes": {
+         "OPEN": "open"
+        }
+       }
+      }
+     }
+    },
+    "RecordFeePayment": {
+     "method": "POST",
+     "path": "/fee-accounts/{accountNo}/payments",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "accountNo": "$params.account_id"
+     },
+     "request": {
+      "amount": "$body.amount",
+      "method": {
+       "from": "$body.method",
+       "codes": {
+        "card": "CARD",
+        "bank": "BANK",
+        "cash": "CASH",
+        "sponsor": "SPONSOR",
+        "scholarship": "SCHOLARSHIP"
+       }
+      },
+      "reference": "$body.reference",
+      "paidOn": {
+       "from": "$body.paid_on",
+       "date": "%d/%m/%Y"
+      }
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "receipt_id": "receiptNo",
+       "account_id": "accountNo",
+       "amount": "amount"
+      }
+     }
+    },
+    "CreatePaymentRequest": {
+     "method": "POST",
+     "path": "/payment-requests",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "payeeName": "$body.payee_name",
+      "payeeRef": "$body.payee_reference",
+      "amount": "$body.amount",
+      "costCentreCode": "$body.cost_centre",
+      "purpose": "$body.purpose",
+      "approvalRef": "$body.approval_reference"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "request_id": "requestNo",
+       "amount": "amount",
+       "cost_centre": "costCentreCode",
+       "status": {
+        "from": "statusCode",
+        "codes": {
+         "PEND": "pending",
+         "PAID": "paid",
+         "RJCT": "rejected"
+        }
+       },
+       "reason": "rejectReason"
+      }
+     },
+     "completion": {
+      "when_status": [
+       202
+      ],
+      "reference": "data.requestNo",
+      "poll": {
+       "method": "GET",
+       "path": "/payment-requests/{ref}"
+      },
+      "field": "data.statusCode",
+      "done": [
+       "PAID"
+      ],
+      "failed": [
+       "RJCT"
+      ],
+      "reason": "data.rejectReason",
+      "every_s": 30,
+      "max_s": 1800
+     }
+    }
+   }
+  },
+  {
+   "system": "hrms",
+   "source_url": "http://sim-systems:8120/staging/hrms",
+   "secret": "HRMS_API_KEY",
+   "errors": {
+    "code": "error",
+    "message": "message"
+   },
+   "paging": {
+    "style": "offset",
+    "offset_param": "offset",
+    "limit_param": "limit",
+    "next": "nextOffset",
+    "total": "total"
+   },
+   "operations": {
+    "GetEmployee": {
+     "method": "GET",
+     "path": "/workers/{workerId}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "workerId": "$params.employee_id"
+     },
+     "response": {
+      "fields": {
+       "employee_id": "workerId",
+       "name": "legalName",
+       "name_ar": "legalNameLocal",
+       "email": "workEmail",
+       "position_id": "positionId",
+       "department": "department",
+       "employment_type": {
+        "from": "workerType",
+        "codes": {
+         "EMPLOYEE": "employee",
+         "CONTRACTOR": "contractor"
+        }
+       },
+       "start_date": "hireDate",
+       "status": {
+        "from": "status",
+        "codes": {
+         "ACTIVE": "active",
+         "ON_LEAVE": "on_leave",
+         "PRE_HIRE": "pre_hire"
+        }
+       },
+       "manager_id": "managerId"
+      }
+     }
+    },
+    "SearchEmployees": {
+     "method": "GET",
+     "path": "/workers",
+     "side_effect": "none",
+     "tries": 3,
+     "query": {
+      "department": "$body.department",
+      "status": {
+       "from": "$body.status",
+       "codes": {
+        "active": "ACTIVE",
+        "on_leave": "ON_LEAVE",
+        "pre_hire": "PRE_HIRE"
+       }
+      },
+      "legalName": "$body.name"
+     },
+     "response": {
+      "items": "data",
+      "fields": {
+       "employee_id": "workerId",
+       "name": "legalName",
+       "name_ar": "legalNameLocal",
+       "email": "workEmail",
+       "position_id": "positionId",
+       "department": "department",
+       "employment_type": {
+        "from": "workerType",
+        "codes": {
+         "EMPLOYEE": "employee",
+         "CONTRACTOR": "contractor"
+        }
+       },
+       "start_date": "hireDate",
+       "status": {
+        "from": "status",
+        "codes": {
+         "ACTIVE": "active",
+         "ON_LEAVE": "on_leave",
+         "PRE_HIRE": "pre_hire"
+        }
+       },
+       "manager_id": "managerId"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetLeaveBalance": {
+     "method": "GET",
+     "path": "/workers/{workerId}/leave-balances",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "workerId": "$params.employee_id"
+     },
+     "query": {
+      "leaveType": {
+       "from": "$body.leave_type",
+       "codes": {
+        "annual": "ANNUAL",
+        "sick": "SICK"
+       }
+      }
+     },
+     "response": {
+      "items": "data",
+      "fields": {
+       "leave_type": {
+        "from": "leaveType",
+        "codes": {
+         "ANNUAL": "annual",
+         "SICK": "sick"
+        }
+       },
+       "year": "year",
+       "entitled_days": {
+        "from": "hoursEntitled",
+        "scale": 0.125
+       },
+       "taken_days": {
+        "from": "hoursTaken",
+        "scale": 0.125
+       },
+       "available_days": {
+        "from": "hoursAvailable",
+        "scale": 0.125
+       }
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetCandidate": {
+     "method": "GET",
+     "path": "/candidates/{candidateId}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "candidateId": "$params.candidate_id"
+     },
+     "response": {
+      "fields": {
+       "candidate_id": "candidateId",
+       "name": "fullName",
+       "name_ar": "fullNameLocal",
+       "email": "email",
+       "position_id": "requisitionPositionId",
+       "stage": {
+        "from": "stage",
+        "codes": {
+         "SCREENING": "screening",
+         "INTERVIEW": "interview",
+         "OFFER": "offer",
+         "HIRED": "hired"
+        }
+       },
+       "offer_accepted": "offerAccepted",
+       "expected_start": "expectedStart"
+      }
+     }
+    },
+    "CreateEmployeeRecord": {
+     "method": "POST",
+     "path": "/workers",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "legalName": "$body.name",
+      "legalNameLocal": "$body.name_ar",
+      "workEmail": "$body.email",
+      "positionId": "$body.position_id",
+      "hireDate": "$body.start_date",
+      "workerType": {
+       "from": "$body.employment_type",
+       "codes": {
+        "employee": "EMPLOYEE",
+        "contractor": "CONTRACTOR"
+       }
+      },
+      "candidateId": "$body.candidate_id"
+     },
+     "response": {
+      "fields": {
+       "employee_id": "workerId",
+       "status": {
+        "from": "status",
+        "codes": {
+         "ACTIVE": "active",
+         "ON_LEAVE": "on_leave",
+         "PRE_HIRE": "pre_hire"
+        }
+       }
+      }
+     }
+    },
+    "RequestLeave": {
+     "method": "POST",
+     "path": "/workers/{workerId}/leave-requests",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "workerId": "$params.employee_id"
+     },
+     "request": {
+      "leaveType": {
+       "from": "$body.leave_type",
+       "codes": {
+        "annual": "ANNUAL",
+        "sick": "SICK"
+       }
+      },
+      "startDate": "$body.start_date",
+      "endDate": "$body.end_date",
+      "hours": {
+       "from": "$body.days",
+       "scale": 8
+      },
+      "comment": "$body.comment"
+     },
+     "response": {
+      "fields": {
+       "leave_request_id": "leaveRequestId",
+       "days": {
+        "from": "hours",
+        "scale": 0.125
+       },
+       "status": {
+        "from": "status",
+        "codes": {
+         "SUBMITTED": "submitted"
+        }
+       }
+      }
+     }
+    },
+    "AddToPayroll": {
+     "method": "POST",
+     "path": "/workers/{workerId}/payroll",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "workerId": "$params.employee_id"
+     },
+     "request": {
+      "payGroup": {
+       "from": "$body.pay_group",
+       "codes": {
+        "academic": "ACADEMIC",
+        "admin": "ADMIN",
+        "contract": "CONTRACT"
+       }
+      },
+      "annualSalary": "$body.annual_salary",
+      "bankAccountRef": "$body.bank_account_reference",
+      "effectiveFrom": "$body.effective_from"
+     },
+     "response": {
+      "fields": {
+       "payroll_id": "payrollId",
+       "employee_id": "workerId",
+       "status": {
+        "from": "status",
+        "codes": {
+         "ACTIVE": "active"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "system": "procurement",
+   "source_url": "http://sim-systems:8120/staging/procurement",
+   "secret": "PROCUREMENT_API_KEY",
+   "errors": {
+    "code": "ErrorType",
+    "message": "Message"
+   },
+   "paging": {
+    "style": "offset",
+    "offset_param": "offset",
+    "limit_param": "limit",
+    "next": "Next",
+    "total": "Count"
+   },
+   "operations": {
+    "GetSupplier": {
+     "method": "GET",
+     "path": "/suppliers/{SupplierId}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "SupplierId": "$params.supplier_id"
+     },
+     "response": {
+      "fields": {
+       "supplier_id": "SupplierId",
+       "name": "Name",
+       "tax_number": "TaxNo",
+       "category": "Category",
+       "status": {
+        "from": "Status",
+        "codes": {
+         "Active": "active",
+         "Blocked": "blocked"
+        }
+       },
+       "payment_terms_days": "PaymentTermsDays"
+      }
+     }
+    },
+    "GetPurchaseOrder": {
+     "method": "GET",
+     "path": "/purchase-orders/{PONumber}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "PONumber": "$params.purchase_order_id"
+     },
+     "response": {
+      "fields": {
+       "purchase_order_id": "PONumber",
+       "supplier_id": "SupplierId",
+       "cost_centre": "CostCentre",
+       "order_date": {
+        "from": "OrderDate",
+        "date": "%Y%m%d"
+       },
+       "status": {
+        "from": "Status",
+        "codes": {
+         "Open": "open",
+         "PartiallyReceived": "partially_received",
+         "Received": "received",
+         "Closed": "closed",
+         "Cancelled": "cancelled"
+        }
+       },
+       "total": "Total",
+       "currency": "Currency"
+      }
+     }
+    },
+    "GetPurchaseOrderLines": {
+     "method": "GET",
+     "path": "/purchase-orders/{PONumber}/lines",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "PONumber": "$params.purchase_order_id"
+     },
+     "response": {
+      "items": "Results",
+      "fields": {
+       "line_id": "LineId",
+       "purchase_order_id": "PONumber",
+       "line_no": "LineNo",
+       "description": "Description",
+       "quantity": "Qty",
+       "unit_price": "UnitPrice",
+       "amount": "Amount"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "ListOpenPurchaseOrders": {
+     "method": "GET",
+     "path": "/purchase-orders",
+     "side_effect": "none",
+     "tries": 3,
+     "query": {
+      "Status": {
+       "const": "Open"
+      },
+      "SupplierId": "$body.supplier_id",
+      "CostCentre": "$body.cost_centre"
+     },
+     "response": {
+      "items": "Results",
+      "fields": {
+       "purchase_order_id": "PONumber",
+       "supplier_id": "SupplierId",
+       "cost_centre": "CostCentre",
+       "order_date": {
+        "from": "OrderDate",
+        "date": "%Y%m%d"
+       },
+       "status": {
+        "from": "Status",
+        "codes": {
+         "Open": "open",
+         "PartiallyReceived": "partially_received",
+         "Received": "received",
+         "Closed": "closed",
+         "Cancelled": "cancelled"
+        }
+       },
+       "total": "Total",
+       "currency": "Currency"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetGoodsReceipt": {
+     "method": "GET",
+     "path": "/purchase-orders/{PONumber}/receipts",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "PONumber": "$params.purchase_order_id"
+     },
+     "response": {
+      "items": "Results",
+      "fields": {
+       "receipt_id": "GRNNo",
+       "purchase_order_id": "PONumber",
+       "line_id": "LineId",
+       "received_quantity": "ReceivedQty",
+       "received_on": {
+        "from": "ReceivedDate",
+        "date": "%Y%m%d"
+       },
+       "received_by": "ReceivedBy"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "CreatePurchaseRequisition": {
+     "method": "POST",
+     "path": "/requisitions",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "CostCentre": "$body.cost_centre",
+      "Description": "$body.description",
+      "Qty": "$body.quantity",
+      "EstUnitPrice": "$body.estimated_unit_price",
+      "RequestedBy": "$body.requested_by",
+      "NeededBy": {
+       "from": "$body.needed_by",
+       "date": "%Y%m%d"
+      },
+      "SupplierId": "$body.supplier_id"
+     },
+     "response": {
+      "fields": {
+       "requisition_id": "ReqNo",
+       "status": {
+        "from": "Status",
+        "codes": {
+         "Submitted": "submitted"
+        }
+       }
+      }
+     }
+    },
+    "RecordGoodsReceipt": {
+     "method": "POST",
+     "path": "/purchase-orders/{PONumber}/receipts",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "PONumber": "$params.purchase_order_id"
+     },
+     "request": {
+      "LineId": "$body.line_id",
+      "ReceivedQty": "$body.received_quantity",
+      "ReceivedDate": {
+       "from": "$body.received_on",
+       "date": "%Y%m%d"
+      },
+      "ReceivedBy": "$body.received_by"
+     },
+     "response": {
+      "fields": {
+       "receipt_id": "GRNNo",
+       "purchase_order_id": "PONumber",
+       "line_id": "LineId",
+       "received_quantity": "ReceivedQty"
+      }
+     }
+    }
+   }
+  },
+  {
+   "system": "research",
+   "source_url": "http://sim-systems:8120/staging/research",
+   "secret": "RESEARCH_API_KEY",
+   "errors": {
+    "code": "title",
+    "message": "detail"
+   },
+   "paging": {
+    "style": "cursor",
+    "cursor_param": "page_token",
+    "limit_param": "page_size",
+    "next": "next_page_token",
+    "total": "total_size"
+   },
+   "operations": {
+    "GetGrant": {
+     "method": "GET",
+     "path": "/grants/{grant_ref}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "grant_ref": "$params.grant_id"
+     },
+     "response": {
+      "fields": {
+       "grant_id": "grant_ref",
+       "title": "title",
+       "funder": "funder",
+       "principal_investigator_id": "pi_worker_ref",
+       "award_amount": "award_amount",
+       "cost_centre": "cost_centre",
+       "start_date": "start_date",
+       "end_date": "end_date",
+       "status": "status"
+      }
+     }
+    },
+    "GetResearchProject": {
+     "method": "GET",
+     "path": "/projects/{project_ref}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "project_ref": "$params.project_id"
+     },
+     "response": {
+      "fields": {
+       "project_id": "project_ref",
+       "grant_id": "grant_ref",
+       "title": "title",
+       "lead_id": "lead_worker_ref",
+       "phase": "phase"
+      }
+     }
+    },
+    "GetPublicationRecords": {
+     "method": "GET",
+     "path": "/publications",
+     "side_effect": "none",
+     "tries": 3,
+     "query": {
+      "author_worker_ref": "$body.author_id",
+      "project_ref": "$body.project_id",
+      "year": "$body.year"
+     },
+     "response": {
+      "items": "items",
+      "fields": {
+       "publication_id": "publication_ref",
+       "project_id": "project_ref",
+       "author_id": "author_worker_ref",
+       "title": "title",
+       "venue": "venue",
+       "year": "year",
+       "doi": "doi"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetEthicsApplication": {
+     "method": "GET",
+     "path": "/ethics/{ethics_ref}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "ethics_ref": "$params.ethics_application_id"
+     },
+     "response": {
+      "fields": {
+       "ethics_application_id": "ethics_ref",
+       "project_id": "project_ref",
+       "risk_level": "risk_level",
+       "involves_human_participants": "involves_human_participants",
+       "status": "status",
+       "submitted_on": "submitted_on"
+      }
+     }
+    },
+    "CreateGrantApplication": {
+     "method": "POST",
+     "path": "/grant-applications",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "title": "$body.title",
+      "funder": "$body.funder",
+      "pi_worker_ref": "$body.principal_investigator_id",
+      "requested_amount": "$body.requested_amount",
+      "deadline": "$body.deadline"
+     },
+     "response": {
+      "fields": {
+       "application_id": "application_ref",
+       "status": "status"
+      }
+     }
+    },
+    "SubmitEthicsApplication": {
+     "method": "POST",
+     "path": "/ethics",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "project_ref": "$body.project_id",
+      "risk_level": "$body.risk_level",
+      "involves_human_participants": "$body.involves_human_participants"
+     },
+     "response": {
+      "fields": {
+       "ethics_application_id": "ethics_ref",
+       "status": "status"
+      }
+     }
+    }
+   }
+  },
+  {
+   "system": "dms",
+   "source_url": "http://sim-systems:8120/staging/dms",
+   "secret": "DMS_API_KEY",
+   "errors": {
+    "code": "error.code",
+    "message": "error.message"
+   },
+   "paging": {
+    "style": "cursor",
+    "cursor_param": "$skiptoken",
+    "limit_param": "$top",
+    "next": "nextLink"
+   },
+   "operations": {
+    "SearchDocuments": {
+     "method": "GET",
+     "path": "/items",
+     "side_effect": "none",
+     "tries": 3,
+     "query": {
+      "Library": {
+       "from": "$body.library",
+       "codes": {
+        "contracts": "Contracts",
+        "invoices": "Invoices",
+        "evidence": "Evidence",
+        "policies": "Policies",
+        "correspondence": "Correspondence"
+       }
+      },
+      "ContentType": "$body.content_type",
+      "RelatedRef": "$body.related_reference",
+      "Title": "$body.title"
+     },
+     "response": {
+      "items": "value",
+      "fields": {
+       "document_id": "Id",
+       "title": "Title",
+       "library": {
+        "from": "Library",
+        "codes": {
+         "Contracts": "contracts",
+         "Invoices": "invoices",
+         "Evidence": "evidence",
+         "Policies": "policies",
+         "Correspondence": "correspondence"
+        }
+       },
+       "content_type": "ContentType",
+       "file_name": "FileName",
+       "path": "FileRef",
+       "mime_type": "MimeType",
+       "size_bytes": "SizeBytes",
+       "owner": "Owner",
+       "classification": {
+        "from": "Classification",
+        "codes": {
+         "Internal": "internal",
+         "Confidential": "confidential",
+         "Restricted": "restricted"
+        }
+       },
+       "related_reference": "RelatedRef",
+       "language": "Language",
+       "created_at": "Created",
+       "modified_at": "Modified",
+       "version": "Version"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetDocument": {
+     "method": "GET",
+     "path": "/items/{Id}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "Id": "$params.document_id"
+     },
+     "response": {
+      "fields": {
+       "document_id": "Id",
+       "title": "Title",
+       "library": {
+        "from": "Library",
+        "codes": {
+         "Contracts": "contracts",
+         "Invoices": "invoices",
+         "Evidence": "evidence",
+         "Policies": "policies",
+         "Correspondence": "correspondence"
+        }
+       },
+       "content_type": "ContentType",
+       "file_name": "FileName",
+       "path": "FileRef",
+       "mime_type": "MimeType",
+       "size_bytes": "SizeBytes",
+       "owner": "Owner",
+       "classification": {
+        "from": "Classification",
+        "codes": {
+         "Internal": "internal",
+         "Confidential": "confidential",
+         "Restricted": "restricted"
+        }
+       },
+       "related_reference": "RelatedRef",
+       "language": "Language",
+       "created_at": "Created",
+       "modified_at": "Modified",
+       "version": "Version",
+       "text": "Text"
+      }
+     }
+    },
+    "GetDocumentMetadata": {
+     "method": "GET",
+     "path": "/items/{Id}/properties",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "Id": "$params.document_id"
+     },
+     "response": {
+      "fields": {
+       "document_id": "Id",
+       "title": "Title",
+       "library": {
+        "from": "Library",
+        "codes": {
+         "Contracts": "contracts",
+         "Invoices": "invoices",
+         "Evidence": "evidence",
+         "Policies": "policies",
+         "Correspondence": "correspondence"
+        }
+       },
+       "content_type": "ContentType",
+       "file_name": "FileName",
+       "path": "FileRef",
+       "mime_type": "MimeType",
+       "size_bytes": "SizeBytes",
+       "owner": "Owner",
+       "classification": {
+        "from": "Classification",
+        "codes": {
+         "Internal": "internal",
+         "Confidential": "confidential",
+         "Restricted": "restricted"
+        }
+       },
+       "related_reference": "RelatedRef",
+       "language": "Language",
+       "created_at": "Created",
+       "modified_at": "Modified",
+       "version": "Version"
+      }
+     }
+    },
+    "StoreDocument": {
+     "method": "POST",
+     "path": "/items",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "Title": "$body.title",
+      "Library": {
+       "from": "$body.library",
+       "codes": {
+        "contracts": "Contracts",
+        "invoices": "Invoices",
+        "evidence": "Evidence",
+        "policies": "Policies",
+        "correspondence": "Correspondence"
+       }
+      },
+      "ContentType": "$body.content_type",
+      "FileName": "$body.file_name",
+      "RelatedRef": "$body.related_reference",
+      "Classification": {
+       "from": "$body.classification",
+       "codes": {
+        "internal": "Internal",
+        "confidential": "Confidential",
+        "restricted": "Restricted"
+       }
+      },
+      "Language": "$body.language",
+      "Text": "$body.text"
+     },
+     "response": {
+      "fields": {
+       "document_id": "Id",
+       "version": "Version"
+      }
+     }
+    }
+   }
+  },
+  {
+   "system": "facilities",
+   "source_url": "http://sim-systems:8120/staging/facilities",
+   "secret": "FACILITIES_API_KEY",
+   "errors": {
+    "code": "error.detail",
+    "message": "error.message"
+   },
+   "paging": {
+    "style": "offset",
+    "offset_param": "sysparm_offset",
+    "limit_param": "sysparm_limit",
+    "next": "next_offset"
+   },
+   "operations": {
+    "GetAsset": {
+     "method": "GET",
+     "path": "/assets/{asset_tag}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "asset_tag": "$params.asset_id"
+     },
+     "response": {
+      "item": "result",
+      "fields": {
+       "asset_id": "asset_tag",
+       "category": "category",
+       "model": "model",
+       "assigned_to": "assigned_to",
+       "location": "location",
+       "status": {
+        "from": "install_status",
+        "codes": {
+         "1": "in_use",
+         "3": "in_maintenance",
+         "6": "in_stock",
+         "7": "retired"
+        }
+       }
+      }
+     }
+    },
+    "CheckRoomAvailability": {
+     "method": "GET",
+     "path": "/rooms/{room_id}/bookings",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "room_id": "$params.room_id"
+     },
+     "query": {
+      "from": "$body.from",
+      "to": "$body.to"
+     },
+     "response": {
+      "items": "result",
+      "fields": {
+       "booking_id": "booking_id",
+       "room_id": "room_id",
+       "start": "start",
+       "end": "end",
+       "booked_for": "booked_for",
+       "purpose": "purpose"
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetTicket": {
+     "method": "GET",
+     "path": "/tickets/{number}",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "number": "$params.ticket_id"
+     },
+     "response": {
+      "item": "result",
+      "fields": {
+       "ticket_id": "number",
+       "type": "ticket_type",
+       "summary": "short_description",
+       "category": "category",
+       "location": "location",
+       "requested_by": "caller_ref",
+       "assigned_group": "assignment_group",
+       "priority": "priority",
+       "status": {
+        "from": "state",
+        "codes": {
+         "1": "new",
+         "2": "in_progress",
+         "3": "on_hold",
+         "6": "resolved",
+         "7": "closed"
+        }
+       },
+       "opened_at": {
+        "from": "opened_at",
+        "date": "%Y-%m-%d %H:%M:%S"
+       }
+      }
+     }
+    },
+    "CreateMaintenanceRequest": {
+     "method": "POST",
+     "path": "/tickets/maintenance",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "short_description": "$body.summary",
+      "category": "$body.category",
+      "location": "$body.location",
+      "caller_ref": "$body.requested_by",
+      "description": "$body.description",
+      "priority": "$body.priority"
+     },
+     "response": {
+      "item": "result",
+      "fields": {
+       "ticket_id": "number",
+       "type": "ticket_type",
+       "summary": "short_description",
+       "category": "category",
+       "location": "location",
+       "requested_by": "caller_ref",
+       "assigned_group": "assignment_group",
+       "priority": "priority",
+       "status": {
+        "from": "state",
+        "codes": {
+         "1": "new",
+         "2": "in_progress",
+         "3": "on_hold",
+         "6": "resolved",
+         "7": "closed"
+        }
+       },
+       "opened_at": {
+        "from": "opened_at",
+        "date": "%Y-%m-%d %H:%M:%S"
+       }
+      }
+     }
+    },
+    "CreateITServiceRequest": {
+     "method": "POST",
+     "path": "/tickets/it",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "short_description": "$body.summary",
+      "category": "$body.category",
+      "location": "$body.location",
+      "caller_ref": "$body.requested_by",
+      "description": "$body.description",
+      "priority": "$body.priority"
+     },
+     "response": {
+      "item": "result",
+      "fields": {
+       "ticket_id": "number",
+       "type": "ticket_type",
+       "summary": "short_description",
+       "category": "category",
+       "location": "location",
+       "requested_by": "caller_ref",
+       "assigned_group": "assignment_group",
+       "priority": "priority",
+       "status": {
+        "from": "state",
+        "codes": {
+         "1": "new",
+         "2": "in_progress",
+         "3": "on_hold",
+         "6": "resolved",
+         "7": "closed"
+        }
+       },
+       "opened_at": {
+        "from": "opened_at",
+        "date": "%Y-%m-%d %H:%M:%S"
+       }
+      }
+     }
+    },
+    "BookRoom": {
+     "method": "POST",
+     "path": "/rooms/{room_id}/bookings",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "room_id": "$params.room_id"
+     },
+     "request": {
+      "start": "$body.start",
+      "end": "$body.end",
+      "booked_for": "$body.booked_for",
+      "purpose": "$body.purpose"
+     },
+     "response": {
+      "item": "result",
+      "fields": {
+       "booking_id": "booking_id",
+       "room_id": "room_id",
+       "start": "start",
+       "end": "end"
+      }
+     }
+    },
+    "ProvisionITAccount": {
+     "method": "POST",
+     "path": "/it-accounts",
+     "side_effect": "creates",
+     "tries": 3,
+     "request": {
+      "person_ref": "$body.person_id",
+      "first_name": "$body.first_name",
+      "last_name": "$body.last_name",
+      "account_type": "$body.account_type",
+      "groups": "$body.groups"
+     },
+     "response": {
+      "item": "result",
+      "fields": {
+       "request_id": "request_number",
+       "person_id": "person_ref",
+       "user_name": "user_name",
+       "status": {
+        "from": "stage",
+        "codes": {
+         "requested": "pending",
+         "active": "active",
+         "failed": "failed"
+        }
+       },
+       "reason": "failure_reason"
+      }
+     },
+     "completion": {
+      "when_status": [
+       202
+      ],
+      "reference": "result.request_number",
+      "poll": {
+       "method": "GET",
+       "path": "/it-accounts/{ref}"
+      },
+      "field": "result.stage",
+      "done": [
+       "active"
+      ],
+      "failed": [
+       "failed"
+      ],
+      "reason": "result.failure_reason",
+      "every_s": 60,
+      "max_s": 3600
+     }
+    }
+   }
+  },
+  {
+   "system": "library",
+   "source_url": "http://sim-systems:8120/staging/library",
+   "secret": "LIBRARY_API_KEY",
+   "errors": {
+    "code": "errorList.error.errorCode",
+    "message": "errorList.error.errorMessage",
+    "outcomes": {
+     "401153": "conflict",
+     "401652": "not_found"
+    }
+   },
+   "paging": {
+    "style": "offset",
+    "offset_param": "offset",
+    "limit_param": "limit",
+    "total": "total_record_count"
+   },
+   "operations": {
+    "SearchCatalogue": {
+     "method": "GET",
+     "path": "/bibs",
+     "side_effect": "none",
+     "tries": 3,
+     "query": {
+      "title": "$body.title",
+      "author": "$body.author",
+      "resource_type": "$body.resource_type",
+      "language": {
+       "from": "$body.language",
+       "codes": {
+        "en": "eng",
+        "ar": "ara"
+       }
+      }
+     },
+     "response": {
+      "items": "bib",
+      "fields": {
+       "title_id": "mms_id",
+       "title": "title",
+       "author": "author",
+       "isbn": "isbn",
+       "year": "publication_year",
+       "resource_type": "resource_type",
+       "language": {
+        "from": "language",
+        "codes": {
+         "eng": "en",
+         "ara": "ar"
+        }
+       }
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetResourceAvailability": {
+     "method": "GET",
+     "path": "/bibs/{mms_id}/items",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "mms_id": "$params.title_id"
+     },
+     "response": {
+      "items": "item",
+      "fields": {
+       "barcode": "barcode",
+       "location": "location",
+       "call_number": "call_number",
+       "status": {
+        "from": "item_status",
+        "codes": {
+         "AVL": "available",
+         "LOAN": "on_loan",
+         "MISS": "missing",
+         "PROC": "in_process"
+        }
+       }
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetBorrowingRecord": {
+     "method": "GET",
+     "path": "/users/{user_primary_id}/loans",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "user_primary_id": "$params.patron_id"
+     },
+     "response": {
+      "items": "item_loan",
+      "fields": {
+       "loan_id": "loan_id",
+       "barcode": "barcode",
+       "loaned_on": "loan_date",
+       "due_on": "due_date",
+       "status": {
+        "from": "loan_status",
+        "codes": {
+         "ACTIVE": "active",
+         "OVERDUE": "overdue"
+        }
+       }
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "GetFees": {
+     "method": "GET",
+     "path": "/users/{user_primary_id}/fees",
+     "side_effect": "none",
+     "tries": 3,
+     "path_params": {
+      "user_primary_id": "$params.patron_id"
+     },
+     "response": {
+      "items": "fee",
+      "fields": {
+       "fee_id": "fee_id",
+       "type": {
+        "from": "type",
+        "codes": {
+         "OVERDUEFINE": "overdue_fine"
+        }
+       },
+       "balance": "balance",
+       "status": {
+        "from": "status",
+        "codes": {
+         "ACTIVE": "open",
+         "CLOSED": "closed"
+        }
+       }
+      },
+      "all_pages": true,
+      "max_items": 200
+     }
+    },
+    "PlaceHold": {
+     "method": "POST",
+     "path": "/users/{user_primary_id}/requests",
+     "side_effect": "creates",
+     "tries": 3,
+     "path_params": {
+      "user_primary_id": "$params.patron_id"
+     },
+     "request": {
+      "mms_id": "$body.title_id",
+      "pickup_location": {
+       "from": "$body.pickup_location",
+       "codes": {
+        "main": "MAIN",
+        "science": "SCIENCE",
+        "engineering": "ENGINEERING"
+       }
+      }
+     },
+     "response": {
+      "fields": {
+       "request_id": "request_id",
+       "title_id": "mms_id",
+       "status": {
+        "from": "request_status",
+        "codes": {
+         "NOT_STARTED": "requested"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "system": "sis",
+   "source_url": "http://sim-systems:8120/sis",
+   "operations": {
+    "RecordAttendance": {
+     "method": "POST",
+     "path": "/attendance-marks",
+     "side_effect": "creates",
+     "tries": 3
+    },
+    "RequestGradeChange": {
+     "method": "POST",
+     "path": "/grade-change-requests",
+     "side_effect": "creates",
+     "tries": 3
+    },
+    "UpdateStudentStatus": {
+     "method": "PATCH",
+     "path": "/students/{student_id}",
+     "side_effect": "updates",
+     "tries": 3
+    }
+   },
+   "refusals": {
+    "404": "the system has no such record",
+    "409": "not allowed in the record's current state",
+    "422": "the system found the request invalid"
+   },
+   "secret": "SOURCE_API_KEY"
+  }
+ ]
+}

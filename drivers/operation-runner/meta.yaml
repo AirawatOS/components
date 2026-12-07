@@ -9,9 +9,14 @@
 # 0.2.0 (ADR-0161 S4): a request may name a business operation from the platform's catalogue (e.g.
 # education.record_attendance) with no system; the organisation's integration.binding says which system and which
 # system operation perform it, and the catalogue's required fields are checked before anything is sent.
+# 0.3.0 (ADR-0161 S5): everything system-specific is configuration in the organisation's MAPPING_JSON — request and
+# response translation (names, codes, dates, units, envelopes, paging), the system's errors as five outcomes (invalid,
+# not_permitted, not_found, conflict, retry_later — only the last is retried), and writes that finish LATER (the request
+# waits and is polled). One install serves several systems, each with its own key. Replacing a simulated system with
+# the real one = a new mapping for the same system name (an environment setting), its host and its key.
 component_id: ds:airawatdeveloper:driver/operation-runner
 kind: driver
-version: 0.2.0   # 0.2.0: a request may name a catalogue operation (ADR-0161 S4); the organisation's binding picks the system
+version: 0.3.0   # 0.3.0: translation, error outcomes, late completion, reads, several systems per install (ADR-0161 S5)
 provider: ds:airawat:developer
 display_name: Operation Runner (requests → system of record)
 entrypoint: run.py
@@ -20,7 +25,11 @@ reads: [integration.operation_request, integration.operation, integration.bindin
 writes: [integration.operation_request]
 egress:                               # the simulated systems service (ADR-0161; staging/development only)
   - { host: sim-systems, rate_per_min: 120, user_agent: "AirawatOS/operation-runner", writes: true }
-secrets: [SOURCE_API_KEY]             # set at install; injected by the broker as `Authorization: Bearer …`
+# NO declared secrets (0.3.0): each system's key is stored BY NAME for this component (the mapping's "secret", e.g.
+# FINANCE_API_KEY; set by an administrator) and only the BROKER injects it, per call. A declared secret would be
+# required for every run and handed to the container as an environment variable — the runner must never hold a key,
+# and an organisation connects only the systems it has.
+secrets: []
 config: [MAPPING, MAPPING_JSON, SOURCE_URL, MAX_PER_RUN, MAX_ATTEMPTS]
 scopes:
   - { verb: read,  scope: integration.operation_request }
