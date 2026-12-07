@@ -28,17 +28,25 @@ from aos import driver, ctx
 
 @driver.main
 def run():
-    op = ctx.operation("finance.commit_budget",
-                       body={"cost_centre": "CC-7100", "amount": 2500, "reference": "SCH-2026-014"},
-                       key="SCH-2026-014")      # same key → the same request, never a second one (retries, re-runs)
-    # The runner works on its schedule: file now, look again in the next run / workflow step …
-    op.refresh()
-    if op.ok:
-        ctx.write({...: op.result["commitment_id"]})
-    elif op.finished:                           # rejected or failed
-        ctx.route_to("finance.officer", "Budget not committed", body=op.reason)
-    # … or wait briefly:  op.wait(timeout_s=60);  or  op.raise_for_outcome()  → result | Permanent | Temporary
+    for award in ctx.query("education.scholarship_award", {"status": "approved"}):
+        op = ctx.operation("finance.commit_budget",
+                           body={"cost_centre": "CC-7100", "amount": award["amount"], "reference": award["award_no"]},
+                           key=award["award_no"])   # ALWAYS a key for a change: same key → the same request, never a 2nd
+        op.refresh()                                # the runner works on its schedule: look again next run
+        if op.ok:
+            ctx.update(award["id"], status="funded", commitment_id=op.result["commitment_id"])
+        elif op.finished:                           # rejected (refused) or failed (gave up)
+            ctx.route_to("finance.officer", "Budget not committed for %s" % award["award_no"], body=op.reason)
+        # pending / waiting: nothing to do — the next run looks again (the key keeps it ONE request)
 ```
+
+- **Key.** The request id — and the idempotency key the system receives — is a hash of the exact operation name +
+  key, so a retry or re-run returns the same request. Without a key every call files a NEW request: fine for a read,
+  wrong for a change in a driver that runs again. Two workers using the same key at the same instant can both write
+  the request (no create-if-absent in the kernel yet); the system still receives one idempotency key, so it acts once.
+- **`op.raise_for_outcome()`** returns the result when done, raises `Permanent` when refused or failed, `Temporary`
+  while not finished. A `failed` request (it gave up after temporary failures) is re-filed only on purpose:
+  `ctx.operation(..., key=…, retry_failed=True)`; a `rejected` one never — fix the request.
 
 | `op.status` | meaning |
 |---|---|

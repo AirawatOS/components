@@ -27,8 +27,10 @@ try:
     r = reqs(store)
     check("one request filed, status pending", len(r) == 1 and r[0]["status"] == "pending" and op.status == "pending")
     check("it names the CATALOGUE operation and no system", r[0]["operation"] == "finance.commit_budget" and "system" not in r[0])
-    check("the id is derived from the key (stable across retries)", op.id == "ds:uni:integration/operation_request/finance-commit-budget-sch-14")
-    check("the key goes to the system as the idempotency key", r[0].get("idempotency_key") == "finance-commit-budget-sch-14")
+    import hashlib
+    want = "finance-commit-budget-" + hashlib.sha256(b"finance.commit_budget\0SCH-14").hexdigest()[:32]
+    check("the id is derived from the exact (operation, key) — stable across retries", op.id == "ds:uni:integration/operation_request/" + want)
+    check("the system receives that as the idempotency key", r[0].get("idempotency_key") == want)
     again = ctx.operation("finance.commit_budget", body={"cost_centre": "CC-7100", "amount": 2500, "reference": "SCH-14"}, key="SCH-14")
     check("same key, same request again → the SAME request, nothing new filed", again.id == op.id and len(reqs(store)) == 1)
     try:
@@ -36,16 +38,29 @@ try:
         check("same key, different request → refused", False)
     except aos.Permanent as e:
         check("same key, different request → refused (Permanent)", "already used" in str(e))
+    ids = {ctx.operation("finance.commit_budget", body={"k": k}, key=k).id for k in ("SCH-14x", "sch_14x", "SCH 14x")}
+    check("keys that only differ in case/punctuation stay separate requests", len(ids) == 3)
+    long1 = "INV-2026-000123/supplier-acme-industries/line-0001"; long2 = long1[:-1] + "2"
+    check("long keys differing at the end stay separate", ctx.operation("finance.commit_budget", body={"k": 1}, key=long1).id
+          != ctx.operation("finance.commit_budget", body={"k": 1}, key=long2).id)
+    check("operation + key cannot run together (finance.commit + 'budget-x' ≠ finance.commit_budget + 'x')",
+          ctx.operation("finance.commit", key="budget-x").id != ctx.operation("finance.commit_budget", key="x").id)
+    t1 = ctx.operation("procurement.create_purchase_requisition", body={"lines": (1, 2), 3: "x"}, key="TUP")
+    t2 = ctx.operation("procurement.create_purchase_requisition", body={"lines": [1, 2], "3": "x"}, key="TUP")
+    check("a retry matches after the JSON round trip (tuple → list, int key → str)", t1.id == t2.id)
+    for bad_key in ("", "   "):
+        check("an empty key %r → refused" % bad_key, _raises(lambda: ctx.operation("finance.get_budget", key=bad_key), aos.Permanent))
+    n0 = len(reqs(store))
     a = ctx.operation("hr.get_employee", params={"employee_id": "W00001"})
     b = ctx.operation("hr.get_employee", params={"employee_id": "W00001"})
-    check("without a key every call is a new request", a.id != b.id and len(reqs(store)) == 3)
+    check("without a key every call is a new request", a.id != b.id and len(reqs(store)) == n0 + 2)
     for bad in ("commit_budget", "", None):
         try:
             ctx.operation(bad); check("not a catalogue name %r → refused" % (bad,), False)
         except aos.Permanent:
             check("not a catalogue name %r → refused" % (bad,), True)
-    check("observed: OPERATIONS + the write scope", {"finance.commit_budget", "hr.get_employee"} <= aos.OPERATIONS
-          and "integration.operation_request" in aos.WRITES)
+    check("observed: OPERATIONS + the write AND read scope", {"finance.commit_budget", "hr.get_employee"} <= aos.OPERATIONS
+          and "integration.operation_request" in aos.WRITES and "integration.operation_request" in aos.READS)
     check("pending: not finished, raise_for_outcome → Temporary", not op.finished and _raises(op.raise_for_outcome, aos.Temporary))
     # the runner records the answer → the handle sees it
     rec = dict(store[op.id], status="done", result={"commitment_id": "CMT-000002", "status": "open"})
@@ -53,14 +68,23 @@ try:
     op.refresh()
     check("refresh() sees the runner's answer", op.ok and op.finished and op.result["commitment_id"] == "CMT-000002")
     check("raise_for_outcome() → the result when done", op.raise_for_outcome() == {"commitment_id": "CMT-000002", "status": "open"})
+    f = ctx.operation("hr.add_to_payroll", params={"employee_id": "W1"}, body={"pay_group": "admin"}, key="PAY-W1")
+    store[f.id] = dict(store[f.id], status="failed", reason="gave up after 5 attempts")
+    f.refresh()
+    check("failed → raise_for_outcome raises Permanent (a re-run cannot change it)", _raises(f.raise_for_outcome, aos.Permanent))
+    check("the same key returns the failed request (no silent re-file)",
+          ctx.operation("hr.add_to_payroll", params={"employee_id": "W1"}, body={"pay_group": "admin"}, key="PAY-W1").status == "failed")
+    rf = ctx.operation("hr.add_to_payroll", params={"employee_id": "W1"}, body={"pay_group": "admin"}, key="PAY-W1", retry_failed=True)
+    check("retry_failed=True re-files it as pending under the same id", rf.id == f.id and rf.status == "pending" and store[f.id]["status"] == "pending")
+    store[f.id] = dict(store[f.id], status="rejected", outcome="invalid")
+    check("retry_failed never re-files a REJECTED request", ctx.operation("hr.add_to_payroll", params={"employee_id": "W1"},
+          body={"pay_group": "admin"}, key="PAY-W1", retry_failed=True).status == "rejected")
     w = ctx.operation("facilities.provision_it_account", body={"person_id": "P1", "first_name": "A", "last_name": "B", "account_type": "staff"}, key="P1")
     check("wait(0) returns at once while pending", w.wait(timeout_s=0).status == "pending")
 finally:
     aos._current.reset(tok)
 
 print("[in-memory: answering like the runner (operations=…)]")
-answers = {"finance.get_budget": {"status": "done", "result": {"cost_centre": "CC-3100", "available": 972000}},
-           "finance.commit_budget": lambda: None}
 def runner(name, params, body):
     if name == "finance.commit_budget" and body.get("amount", 0) > 10 ** 6:
         return {"status": "rejected", "outcome": "invalid", "reason": "the amount exceeds the budget available"}

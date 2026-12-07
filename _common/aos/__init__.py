@@ -501,37 +501,52 @@ class Ctx:
         return self.call("ds:airawatdeveloper:engine/lifecycle-engine", "lifecycle-request",
                          {"workflow": workflow, "payload": payload})
 
-    def operation(self, name, params=None, body=None, *, key=None):
+    def operation(self, name, params=None, body=None, *, key=None, retry_failed=False):
         """Ask the organisation's systems of record to perform a CATALOGUE operation (ADR-0161) — e.g.
         `ctx.operation("finance.commit_budget", body={"cost_centre": "CC-7100", "amount": 2500, "reference": "SCH-14"},
         key="SCH-14")`. Name the operation, never a system: the organisation's binding picks the system and the
         Operation Runner translates, sends, retries what is temporary and records the outcome.
 
-        Files one integration.operation_request (status pending) and returns an `Operation` handle. With a `key`
-        (a business reference: an award number, an invoice id) the request id is derived from it, so calling again
-        with the same key — a retry, a re-run, a second worker — returns the SAME request and never files a second
-        one; the system also receives it as the idempotency key. Without a key every call is a new request.
+        Files one integration.operation_request (status pending) and returns an `Operation` handle.
+
+        `key` — a business reference (an award number, an invoice id). ALWAYS give one for an operation that changes
+        something: the request id and the idempotency key the system receives are derived from the EXACT operation
+        name + key (a hash — different keys never share a request), so calling again (a retry, a re-run) returns the
+        SAME request and files nothing. Without a key every call files a NEW request — fine for reads, but a driver
+        that re-runs after `raise_for_outcome()` raised would ask the system again each run.
+        Two workers calling with the same key at the same instant can both write the request (the kernel has no
+        create-if-absent yet); the system still receives one idempotency key, so it applies the action once.
+        `retry_failed=True` re-files a request that ended `failed` (gave up after temporary failures) under the same
+        key; a `rejected` one is never re-filed — the system refused it, fix the request instead.
 
         The runner works on its own schedule (or Run now), so a run normally files the request and moves on; check
         it later with `op.refresh()` (next run, next workflow step) or, for a short wait, `op.wait(timeout_s)`."""
         if not name or "." not in str(name):
             raise Permanent("ctx.operation: %r is not a catalogue operation name (domain.operation)" % (name,))
+        if key is not None and str(key).strip() == "":
+            raise Permanent("ctx.operation: an empty key — give a business reference, or no key at all")
         if not self.tenant:
             raise Permanent("ctx.operation: no tenant in this context")
-        OPERATIONS.add(str(name))
         scope = "integration.operation_request"
-        local = "%s-%s" % (_slug(name), _slug(key) if key is not None else _uuid_hex())
+        OPERATIONS.add(str(name)); READS.add(scope)               # refresh() reads it back: derive the read scope too
+        if key is not None:
+            digest = hashlib.sha256((str(name) + "\0" + str(key)).encode("utf-8")).hexdigest()[:32]
+            local = "%s-%s" % (_slug(name)[:40], digest)          # readable prefix + exact (name, key) hash
+        else:
+            local = "%s-%s" % (_slug(name)[:40], _uuid_hex())
         rid = "ds:%s:integration/operation_request/%s" % (self.tenant, local)   # the type's id convention
+        params, body = _canon(params or {}), _canon(body or {})
         if key is not None:
             have = self.get(rid, scope)
             if have:
-                same = (have.get("operation") == name and (have.get("params") or {}) == (params or {})
-                        and (have.get("body") or {}) == (body or {}))
+                same = (have.get("operation") == name and _canon(have.get("params") or {}) == params
+                        and _canon(have.get("body") or {}) == body)
                 if not same:
                     raise Permanent("ctx.operation: key %r was already used for a different request (%s)" % (key, rid))
-                return Operation(self, rid, have)
+                if not (retry_failed and have.get("status") == "failed"):
+                    return Operation(self, rid, have)
         rec = {"schema": scope, "id": rid, "tenant": self.tenant, "operation": str(name),
-               "params": dict(params or {}), "body": dict(body or {}), "status": "pending",
+               "params": params, "body": body, "status": "pending",
                "idempotency_key": local if key is not None else None,
                "requested_by": self.sub or os.environ.get("COMPONENT_ID") or None,
                "requested_at": now()}
@@ -542,13 +557,18 @@ class Ctx:
             ans = sim(str(name), rec["params"], rec["body"]) if callable(sim) else (sim or {}).get(str(name))
             if ans:
                 upd = dict(rec, **ans)
-                if upd.get("status") not in _OP_TERMINAL + ("waiting",):
-                    upd["status"] = "done"
+                upd.setdefault("status", "done")
                 self.write(upd); rec = upd
         return Operation(self, rid, rec)
 
 
 _OP_TERMINAL = ("done", "rejected", "failed")
+
+
+def _canon(x):
+    """A value as it will look after the platform stores it (JSON): tuples → lists, keys → strings — so a retry
+    compares equal to what was filed."""
+    return json.loads(json.dumps(x, default=str))      # dict equality ignores order; no sort (mixed key types)
 
 
 def _uuid_hex():
@@ -565,7 +585,7 @@ class Operation:
         op.reason   the system's reason in plain words, when refused or failed
         op.finished True once done / rejected / failed       op.ok  True when done
         op.refresh() re-reads the record;  op.wait(timeout_s) polls until finished (or the time runs out)
-        op.raise_for_outcome() → result when done; raises Permanent (refused) / Temporary (failed, or not yet done)"""
+        op.raise_for_outcome() → result when done; raises Permanent (refused or failed) / Temporary (not yet done)"""
 
     def __init__(self, cx, rid, rec=None):
         self._cx, self.id, self._rec = cx, rid, dict(rec or {})
@@ -599,8 +619,9 @@ class Operation:
             return self.result
         if self.status == "rejected":
             raise Permanent("%s refused (%s): %s" % (self._rec.get("operation"), self.outcome or "refused", self.reason))
-        if self.status == "failed":
-            raise Temporary("%s failed: %s" % (self._rec.get("operation"), self.reason))
+        if self.status == "failed":                 # it gave up: re-running cannot change that — re-file it on purpose
+            raise Permanent("%s failed: %s (re-file with ctx.operation(..., key=…, retry_failed=True))" % (
+                self._rec.get("operation"), self.reason))
         raise Temporary("%s not finished yet (status %s)" % (self._rec.get("operation"), self.status))
 
     def __repr__(self):
