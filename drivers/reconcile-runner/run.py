@@ -30,6 +30,12 @@ AI_SYSTEM = ("You explain reconciliation findings to a finance officer. Use only
              "decide, do not invent figures, no greeting.")
 
 
+def _producer():
+    c = ctx.component
+    cid, ver = getattr(c, "id", "") or "ds:airawatdeveloper:driver/reconcile-runner", getattr(c, "version", "")
+    return f"{cid}@{ver}" if ver else cid
+
+
 def _slug(s, n=60):
     s = re.sub(r"[^a-z0-9]+", "-", str(s or "").lower()).strip("-")
     return (s[:n] + "-" + hashlib.sha256(str(s).encode()).hexdigest()[:8]) if len(s) > n else (s or "x")
@@ -146,12 +152,12 @@ def explain(job, m, result):
     except Exception as e:                                # the AI is advisory: its absence never blocks the case
         text, model = "", None
         print(f"[reconcile] AI note unavailable for {m['item_id']}: {str(e)[:120]}", flush=True)
+    if not text:
+        return None                                       # no note is better than a note that says nothing
     rid = f"ds:{ctx.tenant}:governance/recommendation/reconcile-{_slug(job['name'], 30)}-{_slug(m['item_id'])}-note"
-    ctx.write({"schema": "governance.recommendation", "id": rid,
-               "title": f"What differs on {m['item_id']}" if text else f"No AI note for {m['item_id']}",
-               "proposed_action": "review", "rationale": text or "The AI note is unavailable; the findings are shown as matched.",
-               "evidence": [m["id"]], "method": "ai" if text else "none", "model": model, "confidence": None,
-               "produced_by": ctx.component, "observed_at": aos.now()})
+    ctx.write({"schema": "governance.recommendation", "id": rid, "title": f"What differs on {m['item_id']}",
+               "proposed_action": "review", "rationale": text, "evidence": [m["id"]], "method": "model",
+               "narrative_model": model, "produced_by": _producer(), "created_at": aos.now()})
     return rid
 
 
@@ -162,24 +168,26 @@ def route(job, m, result, note_id):
     title = _fmt(rv.get("title") or "Reconciliation exception: {item_id}", m, result)
     base = f"ds:{ctx.tenant}"
     sl = f"reconcile-{_slug(job['name'], 30)}-{_slug(m['item_id'])}"
+    cid, tid = f"{base}:case/{sl}", f"{base}:task/{sl}"
+    ctx.write({"schema": "platform.case", "id": cid, "title": title, "status": "open", "opened_at": aos.now(),
+               "opened_by": _producer(), "subjects": [m["id"]]})
     opts = {}
     for ch in rv["choices"]:
         oid = f"{base}:governance/recommendation/{sl}-{_slug(ch['id'], 30)}"
         ctx.write({"schema": "governance.recommendation", "id": oid, "title": ch["title"], "proposed_action": ch["id"],
-                   "rationale": ch.get("description", ""), "evidence": [m["id"], note_id], "method": "rule",
-                   "produced_by": ctx.component, "observed_at": aos.now()})
+                   "rationale": ch.get("description", ""), "evidence": [x for x in (m["id"], note_id) if x],
+                   "method": "rule", "case": cid, "for_task": tid, "produced_by": _producer(), "created_at": aos.now()})
         opts[oid] = ch["id"]
     actor = rv["role"] if str(rv["role"]).startswith("role://") else f"role://{ctx.tenant}/{rv['role']}"
-    tid = f"{base}:task/{sl}"
-    ctx.write({"schema": "platform.task", "id": tid, "title": title, "verb": "decide", "decision_kind": "select",
-               "assignee": actor, "status": "open", "options": list(opts), "subjects": [m["id"], note_id],
+    ctx.write({"schema": "platform.task", "id": tid, "case": cid, "title": title, "verb": "decide", "decision_kind": "select",
+               "assignee": actor, "status": "open", "options": list(opts), "subjects": [x for x in (m["id"], note_id) if x],
                "note_required_for": [oid for oid, ch in opts.items()
                                      if any(c["id"] == ch and c.get("note_required") for c in rv["choices"])],
                "created_at": aos.now()})
     ctx.write({"schema": "platform.inbox_item", "id": f"{base}:platform/inbox_item/{sl}", "actor": actor,
                "title": title, "body": _summary(result), "ref": tid, "kind": "task", "status": "unread",
                "created_at": aos.now()})
-    return tid, opts
+    return tid, opts, cid
 
 
 def _fmt(t, m, result):
@@ -244,8 +252,8 @@ def step(job, rs, m):
                   key_fields=_key_fields(rs, docs), summary=_summary(result), matched_at=aos.now())
         if result["status"] == "exception":
             note = explain(job, m, result)
-            tid, opts = route(job, m, result, note)
-            return dict(ch, status="awaiting_review", ai_note=note, task=tid, options=opts,
+            tid, opts, cid = route(job, m, result, note)
+            return dict(ch, status="awaiting_review", ai_note=note, task=tid, case=cid, options=opts,
                         note_required=[c["id"] for c in job["review"]["choices"] if c.get("note_required")])
         choice = "matched"
         nst, ref = write_back(job, dict(m, summary=ch["summary"]), choice)
@@ -280,7 +288,7 @@ def run_job(job, rs):
             break
         ctx.write({"schema": "reconcile.match", "id": mid, "job": job["name"], "ruleset": rs["name"],
                    "item_id": item_id, "item": it, "status": "gathering", "started_at": aos.now(),
-                   "produced_by": ctx.component})
+                   "produced_by": _producer()})
         started += 1
     moved = 0
     for st in OPEN:

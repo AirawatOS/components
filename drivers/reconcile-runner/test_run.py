@@ -127,7 +127,9 @@ class Runner(unittest.TestCase):
         self.assertEqual((task["decision_kind"], task["assignee"], len(task["options"])), ("select", f"role://{T}/finance.finance-officer", 3))
         self.assertEqual([m["INV-2"]["options"][o] for o in task["note_required_for"]], ["approve_with_variance"])
         note = store[m["INV-2"]["ai_note"]]
-        self.assertEqual((note["method"], note["model"]), ("ai", "test-model")); self.assertIn("Twelve chairs", note["rationale"])
+        self.assertEqual((note["method"], note["narrative_model"]), ("model", "test-model")); self.assertIn("Twelve chairs", note["rationale"])
+        case = store[task["case"]]                                              # every task is in a case
+        self.assertEqual((case["schema"], case["status"], case["subjects"]), ("platform.case", "open", [m["INV-2"]["id"]]))
         self.assertIn(m["INV-2"]["id"], note["evidence"])
         self.assertTrue(any(o.get("schema") == "platform.inbox_item" and o["ref"] == task["id"] for o in store.values()))
         # the officer decides; the next run writes back and closes
@@ -192,7 +194,8 @@ class Runner(unittest.TestCase):
         run_once(store, sys_, broken)
         m = matches(store)["INV-2"]
         self.assertEqual(m["status"], "awaiting_review")
-        self.assertEqual(store[m["ai_note"]]["method"], "none")
+        self.assertIsNone(m.get("ai_note"))                                     # no empty AI note is written
+        self.assertEqual(store[m["task"]]["subjects"], [m["id"]])
 
     def test_decision_without_a_listed_choice_blocks(self):
         store, sys_ = setup_store(), Systems()
