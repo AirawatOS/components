@@ -112,6 +112,13 @@
   "note": "simulated finance (staging/development)"
  },
  {
+  "operation": "finance.set_invoice_status",
+  "system": "finance",
+  "component": "ds:airawatdeveloper:driver/operation-runner",
+  "system_operation": "SetInvoiceStatus",
+  "note": "simulated finance (staging/development)"
+ },
+ {
   "operation": "finance.get_payment_status",
   "system": "finance",
   "component": "ds:airawatdeveloper:driver/operation-runner",

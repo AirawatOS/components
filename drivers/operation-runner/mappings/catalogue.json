@@ -415,6 +415,36 @@
  },
  {
   "schema": "integration.operation",
+  "id": "ds:airawat:integration/operation/finance.set_invoice_status",
+  "tenant": "airawat",
+  "name": "finance.set_invoice_status",
+  "verb": "lifecycle.update",
+  "subject": "finance.supplier_invoice",
+  "side_effect": "updates",
+  "required_fields": [
+   {
+    "name": "status",
+    "type": "string"
+   }
+  ],
+  "optional_fields": [
+   {
+    "name": "note",
+    "type": "string"
+   }
+  ],
+  "params": [
+   "invoice_id"
+  ],
+  "titles": {
+   "en": "Set an invoice's status",
+   "ar": "تحديث حالة فاتورة المورد"
+  },
+  "description": "Approves, holds or rejects a supplier invoice after it is checked; Finance refuses a move it does not allow (received → approved, on hold or rejected; on hold → approved or rejected).",
+  "status": "active"
+ },
+ {
+  "schema": "integration.operation",
   "id": "ds:airawat:integration/operation/finance.get_payment_status",
   "tenant": "airawat",
   "name": "finance.get_payment_status",

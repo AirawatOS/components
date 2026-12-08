@@ -168,6 +168,8 @@ def valid_cases():
         "finance.get_invoice_lines": ({"invoice_id": inv}, {}),
         "finance.list_invoices": ({}, {"status": "on_hold"}),
         "finance.get_payment_status": ({"invoice_id": paid}, {}),
+        "finance.set_invoice_status": ({"invoice_id": first("finance", "supplierInvoice", statusCode="RCVD")["invoiceNo"]},
+                                       {"status": "approved", "note": "Matched to the purchase order and goods receipts."}),
         "finance.get_fee_account": ({"student_id": fa["studentNo"]}, {}),
         "finance.commit_budget": ({}, {"cost_centre": "CC-3100", "amount": 1000, "reference": "TEST-1"}),
         "finance.record_fee_payment": ({"account_id": fa["accountNo"]}, {"amount": 100, "method": "card", "paid_on": "2026-12-06"}),
@@ -301,6 +303,8 @@ class Conformance(unittest.TestCase):
         self._expect("library.place_hold", {"patron_id": fined}, {"title_id": DB["library"]["bib"][0]["mms_id"], "pickup_location": "main"}, "conflict")
         self._expect("education.update_application_status", {"application_id": first("admissions", "application", stage="REJECTED")["applicationId"]},
                       {"status": "offered"}, "conflict")
+        self._expect("finance.set_invoice_status", {"invoice_id": first("finance", "supplierInvoice", statusCode="PAID")["invoiceNo"]},
+                      {"status": "rejected", "note": "x"}, "conflict")                    # a paid invoice cannot be rejected
 
     def test_04_unknown_records_are_not_found(self):
         for op, params in (("finance.get_invoice", {"invoice_id": "NOPE"}), ("hr.get_employee", {"employee_id": "NOPE"}),
