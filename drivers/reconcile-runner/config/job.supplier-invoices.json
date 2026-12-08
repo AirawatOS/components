@@ -65,7 +65,8 @@
       {
         "id": "approve_with_variance",
         "title": "Approve with variance",
-        "description": "Pay the invoice as billed. Give the reason in the decision note."
+        "description": "Pay the invoice as billed. Give the reason in the decision note.",
+        "note_required": true
       },
       {
         "id": "hold",

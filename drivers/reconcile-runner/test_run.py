@@ -125,6 +125,7 @@ class Runner(unittest.TestCase):
         # the review task: a select decision for the reviewer role, three choices, the match + the AI note as subjects
         task = store[m["INV-2"]["task"]]
         self.assertEqual((task["decision_kind"], task["assignee"], len(task["options"])), ("select", f"role://{T}/finance.finance-officer", 3))
+        self.assertEqual([m["INV-2"]["options"][o] for o in task["note_required_for"]], ["approve_with_variance"])
         note = store[m["INV-2"]["ai_note"]]
         self.assertEqual((note["method"], note["model"]), ("ai", "test-model")); self.assertIn("Twelve chairs", note["rationale"])
         self.assertIn(m["INV-2"]["id"], note["evidence"])
@@ -201,6 +202,15 @@ class Runner(unittest.TestCase):
         m = matches(store)["INV-2"]
         self.assertEqual(m["status"], "blocked"); self.assertIn("did not select", m["reason"])
         self.assertNotIn(("INV-2", "on_hold", None), sys_.written)
+
+    def test_variance_approval_without_a_note_blocks(self):
+        store, sys_ = setup_store(), Systems()
+        run_once(store, sys_, AI_OK)
+        decide(store, "INV-2", "approve_with_variance", "")
+        run_once(store, sys_, AI_OK)
+        m = matches(store)["INV-2"]
+        self.assertEqual(m["status"], "blocked"); self.assertIn("needs a note", m["reason"])
+        self.assertFalse(any(w[0] == "INV-2" for w in sys_.written))
 
     def test_inactive_ruleset_skips_the_job(self):
         store, sys_ = setup_store(), Systems()

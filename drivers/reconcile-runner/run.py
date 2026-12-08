@@ -173,6 +173,8 @@ def route(job, m, result, note_id):
     tid = f"{base}:task/{sl}"
     ctx.write({"schema": "platform.task", "id": tid, "title": title, "verb": "decide", "decision_kind": "select",
                "assignee": actor, "status": "open", "options": list(opts), "subjects": [m["id"], note_id],
+               "note_required_for": [oid for oid, ch in opts.items()
+                                     if any(c["id"] == ch and c.get("note_required") for c in rv["choices"])],
                "created_at": aos.now()})
     ctx.write({"schema": "platform.inbox_item", "id": f"{base}:platform/inbox_item/{sl}", "actor": actor,
                "title": title, "body": _summary(result), "ref": tid, "kind": "task", "status": "unread",
@@ -203,6 +205,8 @@ def read_decision(m):
     choice = (m.get("options") or {}).get(d.get("selected"))
     if not choice:
         return {"id": d.get("id"), "choice": None, "problem": "the decision did not select one of the choices"}
+    if choice in (m.get("note_required") or []) and len(str(d.get("rationale") or "").strip()) < 3:
+        return {"id": d.get("id"), "choice": None, "problem": f"'{choice}' needs a note and the decision has none"}
     return {"id": d.get("id"), "choice": choice, "by": d.get("authority"), "at": d.get("decided_at"),
             "rationale": d.get("rationale") or ""}
 
@@ -241,7 +245,8 @@ def step(job, rs, m):
         if result["status"] == "exception":
             note = explain(job, m, result)
             tid, opts = route(job, m, result, note)
-            return dict(ch, status="awaiting_review", ai_note=note, task=tid, options=opts)
+            return dict(ch, status="awaiting_review", ai_note=note, task=tid, options=opts,
+                        note_required=[c["id"] for c in job["review"]["choices"] if c.get("note_required")])
         choice = "matched"
         nst, ref = write_back(job, dict(m, summary=ch["summary"]), choice)
         return dict(ch, status=nst, choice=choice, write_back=ref)
