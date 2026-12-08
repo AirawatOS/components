@@ -1,0 +1,36 @@
+# A DRIVER (kind=driver) — RECONCILE RUNNER (gap G-16; lighthouse L4, UNI-036). Generic: WHAT is reconciled, from
+# WHICH systems, with WHICH checks and WHO reviews come from the installing organisation's records — reconcile.job
+# (the work, its sources as catalogue operations, the reviewer role and choices, the write-back) and
+# reconcile.ruleset (the checks and tolerances) — never from this code. On its schedule, for every active job: lists
+# the work and gathers each item's documents through ctx.operation (keyed per item and part, so nothing is asked
+# twice and a run resumes anywhere); matches them deterministically (match.py, no AI); asks the model for a short
+# explanation of an exception (advisory: it never changes the result, and a missing model never blocks the case);
+# routes the exception to the reviewer role as a Task Inbox decision; on the decision (or a clean match) writes the
+# outcome back through the job's write operation and closes the item. One reconcile.match per item carries the
+# state, the operation requests used, the findings, the AI note, the decision and the write-back — versioned.
+# It never calls a system directly: every read and write is a catalogue operation the Operation Runner carries out.
+component_id: ds:airawatdeveloper:driver/reconcile-runner
+kind: driver
+version: 0.1.0
+provider: ds:airawat:developer
+display_name: Reconcile Runner (match documents across systems, by configuration)
+entrypoint: run.py
+confinement_min: L1
+runtime:
+  profile: standard                  # needs the aos SDK >= 0.1.0a5 in the runtime (ctx.operation)
+reads: [reconcile.job, reconcile.ruleset, reconcile.match, integration.operation_request, platform.task, governance.decision]
+writes: [reconcile.match, integration.operation_request, governance.recommendation, platform.task, platform.inbox_item]
+# uses ctx.complete (broker /v1/complete → the model gateway) for the advisory note; no manifest field is needed today
+config: [RECONCILE_NEW_PER_RUN]
+scopes:
+  - { verb: read,  scope: reconcile.job }
+  - { verb: read,  scope: reconcile.ruleset }
+  - { verb: read,  scope: reconcile.match }
+  - { verb: read,  scope: integration.operation_request }
+  - { verb: read,  scope: platform.task }
+  - { verb: read,  scope: governance.decision }
+  - { verb: write, scope: reconcile.match }
+  - { verb: write, scope: integration.operation_request }
+  - { verb: write, scope: governance.recommendation }
+  - { verb: write, scope: platform.task }
+  - { verb: write, scope: platform.inbox_item }

@@ -531,7 +531,8 @@
          "RCVD": "received",
          "APPR": "approved",
          "HOLD": "on_hold",
-         "PAID": "paid"
+         "PAID": "paid",
+         "RJCT": "rejected"
         }
        }
       }
@@ -572,7 +573,8 @@
         "received": "RCVD",
         "approved": "APPR",
         "on_hold": "HOLD",
-        "paid": "PAID"
+        "paid": "PAID",
+        "rejected": "RJCT"
        }
       },
       "supplierCode": "$body.supplier_id",
@@ -601,12 +603,64 @@
          "RCVD": "received",
          "APPR": "approved",
          "HOLD": "on_hold",
-         "PAID": "paid"
+         "PAID": "paid",
+         "RJCT": "rejected"
         }
        }
       },
       "all_pages": true,
       "max_items": 200
+     }
+    },
+    "SetInvoiceStatus": {
+     "method": "PATCH",
+     "path": "/invoices/{invoiceNo}",
+     "side_effect": "updates",
+     "tries": 3,
+     "path_params": {
+      "invoiceNo": "$params.invoice_id"
+     },
+     "request": {
+      "statusCode": {
+       "from": "$body.status",
+       "codes": {
+        "received": "RCVD",
+        "approved": "APPR",
+        "on_hold": "HOLD",
+        "paid": "PAID",
+        "rejected": "RJCT"
+       }
+      },
+      "statusNote": "$body.note"
+     },
+     "response": {
+      "item": "data",
+      "fields": {
+       "invoice_id": "invoiceNo",
+       "supplier_id": "supplierCode",
+       "supplier_reference": "supplierInvoiceRef",
+       "purchase_order_id": "poNumber",
+       "invoice_date": {
+        "from": "invoiceDate",
+        "date": "%d/%m/%Y"
+       },
+       "due_date": {
+        "from": "dueDate",
+        "date": "%d/%m/%Y"
+       },
+       "total": "totalAmount",
+       "currency": "currency",
+       "status": {
+        "from": "statusCode",
+        "codes": {
+         "RCVD": "received",
+         "APPR": "approved",
+         "HOLD": "on_hold",
+         "PAID": "paid",
+         "RJCT": "rejected"
+        }
+       }
+      }
      }
     },
     "GetPaymentStatus": {

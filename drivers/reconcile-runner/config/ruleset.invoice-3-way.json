@@ -1,0 +1,126 @@
+{
+  "schema": "reconcile.ruleset",
+  "status": "active",
+  "description": "Supplier invoice against purchase order and goods receipts (owner-approved tolerances, 2026-12-08).",
+  "name": "invoice-3-way",
+  "version": "0.1.0",
+  "primary": "invoice",
+  "join": {
+    "invoice": "purchase_order_line_id",
+    "order": "line_id",
+    "receipt": "line_id"
+  },
+  "sum": {
+    "receipt": [
+      "received_quantity"
+    ]
+  },
+  "header_checks": [
+    {
+      "id": "order_exists",
+      "kind": "present",
+      "source": "order",
+      "severity": "exception"
+    },
+    {
+      "id": "order_not_cancelled",
+      "kind": "field_not_in",
+      "source": "order",
+      "field": "status",
+      "values": [
+        "cancelled"
+      ],
+      "severity": "exception"
+    },
+    {
+      "id": "supplier_active",
+      "kind": "field_in",
+      "source": "supplier",
+      "field": "status",
+      "values": [
+        "active"
+      ],
+      "severity": "exception"
+    },
+    {
+      "id": "total_equals_lines",
+      "kind": "sum_equals",
+      "source": "invoice",
+      "field": "total",
+      "lines_field": "amount",
+      "abs_tol": 0.01,
+      "severity": "exception"
+    },
+    {
+      "id": "not_duplicate",
+      "kind": "not_seen",
+      "source": "invoice",
+      "key": [
+        "supplier_id",
+        "supplier_reference"
+      ],
+      "severity": "exception"
+    }
+  ],
+  "line_checks": [
+    {
+      "id": "order_line_exists",
+      "kind": "present",
+      "source": "order",
+      "severity": "exception"
+    },
+    {
+      "id": "goods_received",
+      "kind": "present",
+      "source": "receipt",
+      "severity": "exception"
+    },
+    {
+      "id": "quantity_over_received",
+      "kind": "compare",
+      "left": "invoice.quantity",
+      "op": "<=",
+      "right": "receipt.received_quantity",
+      "severity": "exception"
+    },
+    {
+      "id": "quantity_under_received",
+      "kind": "compare",
+      "left": "invoice.quantity",
+      "op": ">=",
+      "right": "receipt.received_quantity",
+      "severity": "note"
+    },
+    {
+      "id": "price_above_order",
+      "kind": "compare",
+      "left": "invoice.unit_price",
+      "op": "<=",
+      "right": "order.unit_price",
+      "tolerance": {
+        "pct": 1,
+        "abs": 5
+      },
+      "severity": "exception"
+    },
+    {
+      "id": "price_below_order",
+      "kind": "compare",
+      "left": "invoice.unit_price",
+      "op": ">=",
+      "right": "order.unit_price",
+      "severity": "note"
+    },
+    {
+      "id": "line_amount",
+      "kind": "product_equals",
+      "field": "invoice.amount",
+      "of": [
+        "invoice.quantity",
+        "invoice.unit_price"
+      ],
+      "abs_tol": 0.01,
+      "severity": "exception"
+    }
+  ]
+}

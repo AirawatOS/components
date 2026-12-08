@@ -1,0 +1,107 @@
+{
+  "schema": "reconcile.job",
+  "name": "supplier-invoices",
+  "status": "active",
+  "ruleset": "invoice-3-way",
+  "description": "Every supplier invoice waiting for verification in Finance, checked against its purchase order and goods receipts.",
+  "list": {
+    "operation": "finance.list_invoices",
+    "body": {
+      "status": "received"
+    },
+    "id_field": "invoice_id"
+  },
+  "sources": {
+    "invoice": {
+      "header": {
+        "operation": "finance.get_invoice",
+        "params": {
+          "invoice_id": "$item.invoice_id"
+        }
+      },
+      "lines": {
+        "operation": "finance.get_invoice_lines",
+        "params": {
+          "invoice_id": "$item.invoice_id"
+        }
+      }
+    },
+    "order": {
+      "header": {
+        "operation": "procurement.get_purchase_order",
+        "params": {
+          "purchase_order_id": "$item.purchase_order_id"
+        }
+      },
+      "lines": {
+        "operation": "procurement.get_purchase_order_lines",
+        "params": {
+          "purchase_order_id": "$item.purchase_order_id"
+        }
+      }
+    },
+    "receipt": {
+      "lines": {
+        "operation": "procurement.get_goods_receipt",
+        "params": {
+          "purchase_order_id": "$item.purchase_order_id"
+        }
+      }
+    },
+    "supplier": {
+      "header": {
+        "operation": "procurement.get_supplier",
+        "params": {
+          "supplier_id": "$item.supplier_id"
+        }
+      }
+    }
+  },
+  "retries": 2,
+  "review": {
+    "role": "finance.finance-officer",
+    "title": "Invoice {invoice_id} ({supplier_id}): {exceptions} exception(s) to review",
+    "choices": [
+      {
+        "id": "approve_with_variance",
+        "title": "Approve with variance",
+        "description": "Pay the invoice as billed. Give the reason in the decision note.",
+        "note_required": true
+      },
+      {
+        "id": "hold",
+        "title": "Hold and query the supplier",
+        "description": "Put the invoice on hold in Finance while the supplier is asked."
+      },
+      {
+        "id": "reject",
+        "title": "Reject the invoice",
+        "description": "Reject the invoice in Finance; the supplier must re-issue it."
+      }
+    ]
+  },
+  "write_back": {
+    "operation": "finance.set_invoice_status",
+    "params": {
+      "invoice_id": "$item.invoice_id"
+    },
+    "choices": {
+      "matched": {
+        "status": "approved",
+        "note": "Matched to the purchase order and goods receipts."
+      },
+      "approve_with_variance": {
+        "status": "approved",
+        "note": "$decision.rationale"
+      },
+      "hold": {
+        "status": "on_hold",
+        "note": "$decision.rationale"
+      },
+      "reject": {
+        "status": "rejected",
+        "note": "$decision.rationale"
+      }
+    }
+  }
+}

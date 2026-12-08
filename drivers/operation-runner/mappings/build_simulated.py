@@ -144,7 +144,7 @@ system("finance", B + "finance", "FINANCE_API_KEY", {"code": "error.code", "mess
        {"style": "page", "page_param": "page", "limit_param": "pageSize", "pages": "paging.pageCount", "total": "paging.totalRecords"},
        item="data")
 DMY = "%d/%m/%Y"
-INV_ST = {"received": "RCVD", "approved": "APPR", "on_hold": "HOLD", "paid": "PAID"}
+INV_ST = {"received": "RCVD", "approved": "APPR", "on_hold": "HOLD", "paid": "PAID", "rejected": "RJCT"}
 INVOICE = {"invoice_id": "invoiceNo", "supplier_id": "supplierCode", "supplier_reference": "supplierInvoiceRef",
            "purchase_order_id": "poNumber", "invoice_date": {"from": "invoiceDate", "date": DMY}, "due_date": {"from": "dueDate", "date": DMY},
            "total": "totalAmount", "currency": "currency", "status": {"from": "statusCode", "codes": inv(INV_ST)}}
@@ -173,6 +173,12 @@ op("finance", "finance.list_invoices", "registry.query", "finance.supplier_invoi
    optional=["status", "supplier_id", "purchase_order_id"],
    query={"statusCode": {"from": "$body.status", "codes": INV_ST}, "supplierCode": "$body.supplier_id", "poNumber": "$body.purchase_order_id"},
    fields=INVOICE, items="data")
+op("finance", "finance.set_invoice_status", "lifecycle.update", "finance.supplier_invoice", "updates",
+   "SetInvoiceStatus", "PATCH", "/invoices/{invoiceNo}", "Set an invoice's status", "تحديث حالة فاتورة المورد",
+   "Approves, holds or rejects a supplier invoice after it is checked; Finance refuses a move it does not allow "
+   "(received → approved, on hold or rejected; on hold → approved or rejected).",
+   params=["invoice_id"], required=["status"], optional=["note"], path_params={"invoiceNo": "$params.invoice_id"},
+   request={"statusCode": {"from": "$body.status", "codes": INV_ST}, "statusNote": "$body.note"}, fields=INVOICE)
 op("finance", "finance.get_payment_status", "registry.read", "finance.payment", "none", "GetPaymentStatus", "GET", "/invoices/{invoiceNo}/payment",
    "Get an invoice's payment", "عرض حالة دفع الفاتورة", "Whether and when an invoice was paid.", params=["invoice_id"],
    path_params={"invoiceNo": "$params.invoice_id"},
