@@ -101,6 +101,11 @@ for c in CAT:
 for b in BIND:
     bid = "ds:uni:integration/binding/" + b["operation"]
     STORE[bid] = dict(b, schema="integration.binding", id=bid, status="active")
+if os.environ.get("CONFORMANCE_FROM") == "records":            # ADR-0161 A2.1: the SAME suite, the mapping as records
+    sys.path.insert(0, os.path.join(HERE, "mappings")); from to_records import records_from_mapping  # noqa
+    os.environ.pop("MAPPING_JSON", None)
+    for s_ in records_from_mapping(RUNMAP):
+        STORE["ds:uni:integration/system/" + s_["name"]] = dict(s_, id="ds:uni:integration/system/" + s_["name"])
 DB = {n: s.db for n, s in sim.SYSTEMS.items()}
 # vendor key names that are NOT catalogue words (where the two happen to agree — room_id, booking_id — they may appear)
 VENDOR_ONLY = {"grant_ref", "project_ref", "publication_ref", "ethics_ref", "application_ref", "mms_id", "asset_tag", "sys_id",

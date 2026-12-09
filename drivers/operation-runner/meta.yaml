@@ -16,12 +16,12 @@
 # the real one = a new mapping for the same system name (an environment setting), its host and its key.
 component_id: ds:airawatdeveloper:driver/operation-runner
 kind: driver
-version: 0.3.1   # 0.3.1: review fixes (an applied write never ends failed unasked; refuse what cannot be said faithfully); 0.3.0: translation, error outcomes, late completion, reads, several systems per install (ADR-0161 S5)
+version: 0.4.0   # 0.4.0 (ADR-0161 A2.1): an organisation's systems as records (integration.system: address, key name, errors, paging, each operation's translation — per environment, never in a package); MAPPING_JSON is the fallback per system and per operation · 0.3.1: 0.3.1: review fixes (an applied write never ends failed unasked; refuse what cannot be said faithfully); 0.3.0: translation, error outcomes, late completion, reads, several systems per install (ADR-0161 S5)
 provider: ds:airawat:developer
 display_name: Operation Runner (requests → system of record)
 entrypoint: run.py
 confinement_min: L1
-reads: [integration.operation_request, integration.operation, integration.binding]
+reads: [integration.operation_request, integration.operation, integration.binding, integration.system]
 writes: [integration.operation_request]
 egress:                               # the simulated systems service (ADR-0161; staging/development only)
   - { host: sim-systems, rate_per_min: 120, user_agent: "AirawatOS/operation-runner", writes: true }
@@ -35,4 +35,5 @@ scopes:
   - { verb: read,  scope: integration.operation_request }
   - { verb: read,  scope: integration.operation }
   - { verb: read,  scope: integration.binding }
+  - { verb: read,  scope: integration.system }
   - { verb: write, scope: integration.operation_request }
