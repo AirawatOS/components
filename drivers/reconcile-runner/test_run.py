@@ -127,7 +127,14 @@ class Runner(unittest.TestCase):
         self.assertEqual(set(m), {"INV-1", "INV-2", "INV-3"})
         self.assertEqual(m["INV-1"]["status"], "closed"); self.assertEqual(m["INV-1"]["choice"], "matched")
         self.assertEqual(m["INV-2"]["status"], "awaiting_review"); self.assertEqual(m["INV-3"]["status"], "awaiting_review")
-        self.assertIn("quantity_over_received", m["INV-2"]["summary"]); self.assertIn("goods_received", m["INV-3"]["summary"])
+        # what the reviewer reads is plain words; the structured findings keep the check ids
+        self.assertIn("Chairs: invoice quantity 12 vs receipt received quantity 10 — 2 more (20%)", m["INV-2"]["summary"])
+        self.assertIn("no receipt line found", m["INV-3"]["summary"]); self.assertIn("Needs review:", m["INV-3"]["summary"])
+        self.assertNotIn("quantity_over_received", m["INV-2"]["summary"])
+        checks = {f["check"] for ln in m["INV-2"]["result"]["lines"] for f in ln["findings"]}
+        self.assertIn("quantity_over_received", checks)
+        inbox = [o for o in store.values() if o.get("schema") == "platform.inbox_item" and "inv-2" in o["id"]][0]
+        self.assertEqual((inbox["source"], inbox["body"]), ("Reconcile Runner", m["INV-2"]["summary"]))
         self.assertEqual(sys_.written, [("INV-1", "approved", "Matched to the purchase order and goods receipts.")])
         # the review task: a select decision for the reviewer role, three choices, the match + the AI note as subjects
         task = store[m["INV-2"]["task"]]
@@ -180,7 +187,7 @@ class Runner(unittest.TestCase):
         run_once(store, sys_, AI_OK)
         m = matches(store)["INV-1"]
         self.assertEqual(m["status"], "awaiting_review")
-        self.assertIn("order_exists", m["summary"]); self.assertIn("order_line_exists", m["summary"])
+        self.assertIn("• no order found", m["summary"]); self.assertIn("no order line found", m["summary"])
 
     def test_failed_source_retried_then_blocked_with_reason(self):
         store, sys_ = setup_store(), Systems(fail={("procurement.get_supplier", "SUP-2"): "system unreachable"})
@@ -230,6 +237,26 @@ class Runner(unittest.TestCase):
 
 
 
+
+
+class PlainWords(unittest.TestCase):
+    """What the reviewer reads: a check's own `message` wins; otherwise a plain default; old items are re-worded."""
+    def test_message_template_from_the_ruleset(self):
+        c = {"id": "q", "kind": "compare", "left": "invoice.quantity", "right": "receipt.received_quantity",
+             "message": "{line}: invoiced {left}, but only {right} received ({difference} more)"}
+        f = {"check": "q", "severity": "exception", "left": 5, "right": 4, "difference": 1}
+        self.assertEqual(run.describe(f, c, {"description": "Office chairs"}), "Office chairs: invoiced 5, but only 4 received (1 more)")
+        self.assertIn("Office chairs: invoice quantity 5 vs receipt received quantity 4 — 1 more", run.describe(f, dict(c, message=None), {"description": "Office chairs"}))
+        self.assertEqual(run.describe(f, dict(c, message="{nope}"), None), "invoice quantity 5 vs receipt received quantity 4 — 1 more")   # a bad template falls back
+
+    def test_old_items_are_reworded_once(self):
+        store, sysm = setup_store(), Systems()
+        run_once(store, sysm, AI_OK); answer_pending(store, sysm); run_once(store, sysm, AI_OK)
+        inbox = [o for o in store.values() if o.get("schema") == "platform.inbox_item"][0]
+        inbox.update(body="exception: quantity_over_received — invoice.quantity 12 vs receipt.received_quantity 10"); inbox.pop("source", None)
+        run_once(store, sysm, AI_OK)
+        self.assertEqual(inbox_now := store[inbox["id"]]["source"], "Reconcile Runner")
+        self.assertIn("Needs review:", store[inbox["id"]]["body"]); self.assertNotIn("quantity_over_received", store[inbox["id"]]["body"])
 
 class Manifest(unittest.TestCase):
     """Every record type the runner writes or reads must be declared — the broker refuses anything else (found on

@@ -11,14 +11,14 @@
 # It never calls a system directly: every read and write is a catalogue operation the Operation Runner carries out.
 component_id: ds:airawatdeveloper:driver/reconcile-runner
 kind: driver
-version: 0.1.3                     # 0.1.3: declares platform.case (an exception's case was refused on staging); 0.1.2: reads by id name the record type (the broker refused reconcile.match read as scope "reconcile"); 0.1.1 (ADR-0161 A2.2): declares config_records — jobs and rulesets are edited in Settings → Configuration; a blank setting means the default
+version: 0.1.4                     # 0.1.4: what the reviewer reads is plain words (each check may carry a `message`), the item comes "From Reconcile Runner", items already waiting are re-worded; 0.1.3: declares platform.case (an exception's case was refused on staging); 0.1.2: reads by id name the record type (the broker refused reconcile.match read as scope "reconcile"); 0.1.1 (ADR-0161 A2.2): declares config_records — jobs and rulesets are edited in Settings → Configuration; a blank setting means the default
 provider: ds:airawat:developer
 display_name: Reconcile Runner (match documents across systems, by configuration)
 entrypoint: run.py
 confinement_min: L1
 runtime:
   profile: standard                  # needs the aos SDK >= 0.1.0a5 in the runtime (ctx.operation)
-reads: [reconcile.job, reconcile.ruleset, reconcile.match, integration.operation_request, platform.task, governance.decision]
+reads: [reconcile.job, reconcile.ruleset, reconcile.match, integration.operation_request, platform.task, platform.inbox_item, governance.decision]
 writes: [reconcile.match, integration.operation_request, governance.recommendation, platform.case, platform.task, platform.inbox_item]
 # uses ctx.complete (broker /v1/complete → the model gateway) for the advisory note; no manifest field is needed today
 config: [RECONCILE_NEW_PER_RUN]
@@ -29,6 +29,7 @@ scopes:
   - { verb: read,  scope: reconcile.match }
   - { verb: read,  scope: integration.operation_request }
   - { verb: read,  scope: platform.task }
+  - { verb: read,  scope: platform.inbox_item }
   - { verb: read,  scope: governance.decision }
   - { verb: write, scope: reconcile.match }
   - { verb: write, scope: integration.operation_request }

@@ -394,7 +394,7 @@ def explain(job, m, result):
 
 
 # ---- 5. route --------------------------------------------------------------------------------------------------
-def route(job, m, result, note_id):
+def route(job, m, result, note_id, body=None):
     rv = job["review"]
     env = {"item": m["item"], "match": {"exceptions": result["exceptions"], "notes": result["notes"]}}
     title = _fmt(rv.get("title") or "Reconciliation exception: {item_id}", m, result)
@@ -417,7 +417,7 @@ def route(job, m, result, note_id):
                                      if any(c["id"] == ch and c.get("note_required") for c in rv["choices"])],
                "created_at": aos.now()})
     ctx.write({"schema": "platform.inbox_item", "id": f"{base}:platform/inbox_item/{sl}", "actor": actor,
-               "title": title, "body": _summary(result), "ref": tid, "kind": "task", "status": "unread",
+               "title": title, "body": body or _summary(result), "ref": tid, "kind": "task", "status": "unread", "source": SOURCE,
                "created_at": aos.now()})
     return tid, opts, cid
 
@@ -430,10 +430,92 @@ def _fmt(t, m, result):
         return t
 
 
-def _summary(result):
-    fs = result["header"] + [f for ln in result["lines"] for f in ln["findings"]]
-    lines = [f"{f['severity']}: {f['check']} — {f.get('detail', '')}" for f in fs[:12]]
-    return "\n".join(lines + ([f"… and {len(fs) - 12} more"] if len(fs) > 12 else []))
+# ==== PLAIN WORDS (presentation only: what a reviewer reads; the match above is unchanged) ====
+SOURCE = "Reconcile Runner"                               # shown in the Task Inbox as where the item came from
+
+
+def _words(path):
+    return str(path or "").replace(".", " ").replace("_", " ").strip()
+
+
+def _n(v):
+    try:
+        f = float(v)
+        return f"{f:,.2f}".rstrip("0").rstrip(".") if f != int(f) else f"{int(f):,}"
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def describe(f, c, ln=None):
+    """One finding as a sentence. A check may carry its own `message` (a template over left, right, difference,
+    difference_pct, tolerance, value, expected, line, source, field, detail); otherwise a plain default by kind."""
+    where = str((ln or {}).get("description") or (ln or {}).get("line") or "")
+    vals = {k: ("" if f.get(k) is None else _n(f.get(k))) for k in ("left", "right", "difference", "difference_pct",
+                                                                   "tolerance", "value", "expected")}
+    vals.update(line=where, source=_words(c.get("source")), field=_words(c.get("field")), detail=f.get("detail", ""))
+    if c.get("message"):
+        try:
+            return str(c["message"]).format(**vals)
+        except (KeyError, IndexError, ValueError):
+            pass
+    pre = f"{where}: " if where else ""
+    k = c.get("kind")
+    if k == "compare":
+        s = f"{pre}{_words(c.get('left'))} {vals['left']} vs {_words(c.get('right'))} {vals['right']}"
+        try:
+            d = float(f.get("difference"))
+            s += f" — {_n(abs(d))} {'more' if d > 0 else 'less'}"
+            if f.get("difference_pct") not in (None, "", 0):
+                s += f" ({_n(abs(float(f['difference_pct'])))}%)"
+        except (TypeError, ValueError):
+            pass
+        return s
+    if k == "present":
+        return f"{pre}no {_words(c.get('source'))}{' line' if ln else ''} found"
+    if k in ("field_in", "field_not_in"):
+        return f"{pre}the {_words(c.get('source'))} {_words(c.get('field'))} is “{f.get('value')}”"
+    if k == "product_equals":
+        return f"{pre}{_words(c.get('field'))} is {vals['value']} but should be {vals['expected']}"
+    if k == "sum_equals":
+        return f"{pre}{_words(c.get('source'))} {_words(c.get('field'))} does not equal the sum of its lines ({f.get('detail', '')})"
+    if k == "not_seen":
+        return f"{pre}looks like a duplicate ({f.get('detail', '')})"
+    return pre + _words(f.get("check")) + (f" — {f.get('detail')}" if f.get("detail") else "")
+
+
+def _facts(item):
+    """The listed item's own plain fields, for the first line of the summary (no ids already in the title)."""
+    out = []
+    for k, v in (item or {}).items():
+        if isinstance(v, (str, int, float)) and not isinstance(v, bool) and v != "" and len(out) < 6:
+            out.append(f"{_words(k).capitalize()} {_n(v) if not isinstance(v, str) else v}")
+    return " · ".join(out)
+
+
+def _summary(result, rs=None, item=None):
+    """What the reviewer reads: the item's facts, then what needs review, then what is for information."""
+    checks = {c["id"]: c for c in ((rs or {}).get("header_checks") or []) + ((rs or {}).get("line_checks") or [])}
+    rows = [(f, None) for f in result["header"]] + [(f, ln) for ln in result["lines"] for f in ln["findings"]]
+    exc = [describe(f, checks.get(f["check"], {"id": f["check"]}), ln) for f, ln in rows if f["severity"] == "exception"]
+    nts = [describe(f, checks.get(f["check"], {"id": f["check"]}), ln) for f, ln in rows if f["severity"] != "exception"]
+    out = [_facts(item)] if item else []
+    if exc:
+        out += ["Needs review:"] + [f"• {x}" for x in exc[:12]] + ([f"… and {len(exc) - 12} more"] if len(exc) > 12 else [])
+    if nts:
+        out += ["For information:"] + [f"• {x}" for x in nts[:6]] + ([f"… and {len(nts) - 6} more"] if len(nts) > 6 else [])
+    return "\n".join(x for x in out if x)
+
+
+def _refresh_inbox(job, rs, m):
+    """An item already waiting for review gets today's wording (items written by an older version). Never blocks."""
+    try:
+        iid = f"ds:{ctx.tenant}:platform/inbox_item/reconcile-{_slug(job['name'], 30)}-{_slug(m['item_id'])}"
+        cur = ctx.get(iid, "platform.inbox_item")
+        body = _summary(m.get("result") or {"header": [], "lines": []}, rs, m.get("item"))
+        if cur and (cur.get("body") != body or cur.get("source") != SOURCE):
+            ctx.update(iid, "platform.inbox_item", body=body, source=SOURCE)
+    except Exception as e:
+        print(f"[reconcile] could not refresh the inbox item for {m.get('item_id')}: {str(e)[:120]}", flush=True)
 
 
 # ---- 6. decision and write-back --------------------------------------------------------------------------------
@@ -481,16 +563,17 @@ def step(job, rs, m):
             return ch
         result = reconcile(docs, rs, seen=_seen_keys(job, rs, m["id"]))
         ch.update(result=result, matched_status=result["status"], exceptions=result["exceptions"], notes=result["notes"],
-                  key_fields=_key_fields(rs, docs), summary=_summary(result), matched_at=aos.now())
+                  key_fields=_key_fields(rs, docs), summary=_summary(result, rs, m.get("item")), matched_at=aos.now())
         if result["status"] == "exception":
             note = explain(job, m, result)
-            tid, opts, cid = route(job, m, result, note)
+            tid, opts, cid = route(job, m, result, note, ch["summary"])
             return dict(ch, status="awaiting_review", ai_note=note, task=tid, case=cid, options=opts,
                         note_required=[c["id"] for c in job["review"]["choices"] if c.get("note_required")])
         choice = "matched"
         nst, ref = write_back(job, dict(m, summary=ch["summary"]), choice)
         return dict(ch, status=nst, choice=choice, write_back=ref)
     if st == "awaiting_review":
+        _refresh_inbox(job, rs, m)
         d = read_decision(m)
         if not d:
             return {}
