@@ -3,7 +3,7 @@
 # (the work, its sources as catalogue operations, the reviewer role and choices, the write-back) and
 # reconcile.ruleset (the checks and tolerances) — never from this code. On its schedule, for every active job: lists
 # the work and gathers each item's documents through ctx.operation (keyed per item and part, so nothing is asked
-# twice and a run resumes anywhere); matches them deterministically (match.py, no AI); asks the model for a short
+# twice and a run resumes anywhere); matches them deterministically (run.py, MATCH section — no AI); asks the model for a short
 # explanation of an exception (advisory: it never changes the result, and a missing model never blocks the case);
 # routes the exception to the reviewer role as a Task Inbox decision; on the decision (or a clean match) writes the
 # outcome back through the job's write operation and closes the item. One reconcile.match per item carries the

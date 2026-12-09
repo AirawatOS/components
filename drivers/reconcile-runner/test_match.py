@@ -1,8 +1,9 @@
-"""match.py — every check kind, both severities, tolerances, summed receipts, missing sources, determinism.
+"""the matcher (run.py, MATCH section) — every check kind, both severities, tolerances, summed receipts, missing sources, determinism.
 Run: python3 test_match.py"""
 import copy, json, os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_common"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from match import reconcile, INVOICE_3_WAY as R  # noqa: E402
+from run import reconcile, INVOICE_3_WAY as R  # noqa: E402
 
 
 def docs(**over):
