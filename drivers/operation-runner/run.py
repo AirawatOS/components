@@ -521,10 +521,48 @@ def run_one(req, m, base, max_attempts, sysop):
     return "pending"
 
 
-def load_mappings():
+SYSTEM_KEYS = ("source_url", "secret", "errors", "paging", "refusals")      # what a system mapping carries besides operations
+
+
+def systems_from_records(tenant, binds):
+    """ADR-0161 A2.1: this organisation's systems as records — integration.system (address, key name, errors, paging,
+    refusals) — and each binding's `translation` (how that system performs the operation). Only the organisation's
+    own records count. Returns ({system: mapping without operations}, {system: {system operation: translation}})."""
+    systems = {}
+    for r in _all("integration.system"):
+        if not str(r.get("id", "")).startswith("ds:%s:" % tenant) or r.get("status", "active") != "active" or not r.get("name"):
+            continue
+        if not r.get("source_url"):
+            print(f"  system {r['name']}: no address (source_url) — skipped", flush=True); continue
+        systems[r["name"]] = dict({k: r[k] for k in SYSTEM_KEYS if r.get(k) is not None}, system=r["name"])
+    translations = {}
+    for b in binds.values():
+        t = b.get("translation")
+        if isinstance(t, dict) and t and b.get("system") and b.get("system_operation"):
+            translations.setdefault(b["system"], {})[b["system_operation"]] = t
+    return systems, translations
+
+
+def merge_mappings(env_maps, systems, translations):
+    """Records win: a system record replaces that system's settings from MAPPING_JSON (its operations are kept unless a
+    binding brings its own translation); a binding's translation replaces that one operation. A system that only
+    MAPPING_JSON knows keeps working — organisations move over one system, or one operation, at a time."""
+    out = {k: dict(v, operations=dict(v.get("operations") or {})) for k, v in env_maps.items()}
+    for name, m in systems.items():
+        base = out.get(name) or {"operations": {}}
+        out[name] = dict(base, **m, operations=dict(base.get("operations") or {}))
+    for name, ops in translations.items():
+        if name in out:
+            out[name]["operations"].update(ops)
+    return out
+
+
+def load_mappings(allow_default=True):
     if os.environ.get("MAPPING_JSON"):
         cfg = json.loads(os.environ["MAPPING_JSON"])
         maps = cfg.get("systems") if isinstance(cfg, dict) and "systems" in cfg else (cfg if isinstance(cfg, list) else [cfg])
+    elif not allow_default and not os.environ.get("MAPPING"):
+        return {}                                      # the organisation's records describe its systems
     else:
         name = os.environ.get("MAPPING") or "sis"
         if name not in MAPPINGS:
@@ -537,10 +575,18 @@ def load_mappings():
 
 
 def main():
-    maps = load_mappings()
     cap = int(os.environ.get("MAX_PER_RUN") or 50); max_attempts = int(os.environ.get("MAX_ATTEMPTS") or 5)
     tenant = os.environ.get("TENANT") or (_call("/v1/context") or {}).get("tenant") or ""
     cat, binds = catalogue(), bindings(tenant)
+    rec_systems, translations = systems_from_records(tenant, binds)
+    env_maps = load_mappings(allow_default=not rec_systems and not translations)
+    maps = merge_mappings(env_maps, rec_systems, translations)
+    if rec_systems or translations:
+        print("operation-runner: systems from records: %s; translations from bindings: %d; from MAPPING_JSON only: %s" % (
+            ", ".join(sorted(rec_systems)) or "none", sum(len(v) for v in translations.values()),
+            ", ".join(sorted(set(env_maps) - set(rec_systems))) or "none"), flush=True)
+    if not maps:
+        print("operation-runner: no systems configured (no integration.system records, no MAPPING_JSON)"); return 0
     todo = []
     for req in pending():
         r = route(req, maps, cat, binds)
