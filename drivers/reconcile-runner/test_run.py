@@ -79,6 +79,13 @@ def setup_store():
 
 def run_once(store, systems, ai=None):
     cx = aos.Ctx.in_memory(store, tenant=T, operations=systems)
+    _kget = cx._kget                                  # like the broker: a read by id is allowed only in the scope of
+    def strict(oid, scope=None):                      # the record's type (the grant names record types, not domains)
+        obj = store.get(oid)
+        if obj is not None and scope != obj.get("schema"):
+            raise aos.Reject(f"broker POST /v1/read → 403: capability: scope {scope!r} does not cover {obj.get('schema')!r}")
+        return _kget(oid, scope)
+    cx._kget = strict
     if ai is not None:
         cx._caps["complete"] = ai
     tok = aos._current.set(cx)
