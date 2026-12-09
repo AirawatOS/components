@@ -241,7 +241,22 @@ INVOICE_3_WAY = {
 
 
 OPEN = ("gathering", "awaiting_review", "decided", "writing_back")
-NEW_PER_RUN = int(os.environ.get("RECONCILE_NEW_PER_RUN", "10"))   # new items started per job per run (gentle on systems)
+def int_setting(name, default):
+    """A whole-number setting. Studio's Test and an install pass every declared setting, so one left blank arrives as
+    "" — that means "use the default", not an error. A value that is not a whole number stops the run with its name."""
+    raw = (os.environ.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        val = int(raw)
+    except ValueError:
+        raise SystemExit(f"FAIL: setting {name} must be a whole number, got {raw!r}")
+    if val < 1:
+        raise SystemExit(f"FAIL: setting {name} must be 1 or more, got {val}")
+    return val
+
+
+NEW_PER_RUN = int_setting("RECONCILE_NEW_PER_RUN", 10)   # new items started per job per run (gentle on systems)
 AI_SYSTEM = ("You explain reconciliation findings to a finance officer. Use only the numbers given. In at most three "
              "short sentences say what differs, the most likely cause, and what to check before deciding. Do not "
              "decide, do not invent figures, no greeting.")

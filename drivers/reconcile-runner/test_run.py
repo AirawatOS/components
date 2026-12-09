@@ -222,5 +222,36 @@ class Runner(unittest.TestCase):
         self.assertEqual(sys_.calls, [])
 
 
+
+class Settings(unittest.TestCase):
+    """A declared setting left blank arrives as "" (Studio Test, installs): that is the default, not a crash."""
+    def tearDown(self):
+        os.environ.pop("X_N", None)
+
+    def test_blank_or_missing_is_the_default(self):
+        self.assertEqual(run.int_setting("X_N", 10), 10)
+        for blank in ("", "  "):
+            os.environ["X_N"] = blank
+            self.assertEqual(run.int_setting("X_N", 10), 10)
+
+    def test_a_number_is_used(self):
+        os.environ["X_N"] = " 25 "
+        self.assertEqual(run.int_setting("X_N", 10), 25)
+
+    def test_not_a_whole_number_names_the_setting(self):
+        for bad in ("ten", "2.5", "0", "-3"):
+            os.environ["X_N"] = bad
+            with self.assertRaises(SystemExit) as cm:
+                run.int_setting("X_N", 10)
+            self.assertIn("X_N", str(cm.exception))
+
+    def test_module_loads_with_a_blank_setting(self):
+        import importlib
+        os.environ["RECONCILE_NEW_PER_RUN"] = ""
+        try:
+            self.assertEqual(importlib.reload(run).NEW_PER_RUN, 10)
+        finally:
+            os.environ.pop("RECONCILE_NEW_PER_RUN", None); importlib.reload(run)
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
