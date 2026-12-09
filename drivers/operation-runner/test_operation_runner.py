@@ -158,8 +158,11 @@ class Runner(unittest.TestCase):
         bind("education.request_grade_change", "RequestGradeChange", comp="ds:other:driver/other-runner")   # bound to another runner
         y = ask("education.request_grade_change", body={"student_id": "DU260011", "section_id": "SEC-011", "requested_mark": 80, "reason": "x"}, system=None)
         run.main()
-        self.assertEqual((STORE[x]["status"], STORE[y]["status"]), ("pending", "pending"))
-        self.assertEqual(next(s for s in DB["student"] if s["student_id"] == "DU260010")["status"], "active")
+        # 0.4.2: an operation the PLATFORM catalogue does not have is refused with the reason (never performed, never
+        # left waiting unseen); a request bound to another runner is still left alone
+        self.assertEqual((STORE[x]["status"], STORE[y]["status"]), ("rejected", "pending"))
+        self.assertIn("not in the platform's operation catalogue", STORE[x]["reason"])
+        self.assertEqual(next(s for s in DB["student"] if s["student_id"] == "DU260010")["status"], "active")   # never performed
         del STORE[x], STORE[y]; del STORE["ds:uni:integration/binding/education.request_grade_change"]
 
 
