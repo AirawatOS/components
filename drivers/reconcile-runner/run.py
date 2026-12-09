@@ -438,10 +438,10 @@ def _summary(result):
 
 # ---- 6. decision and write-back --------------------------------------------------------------------------------
 def read_decision(m):
-    task = ctx.get(m["task"]) or {}
+    task = ctx.get(m["task"], "platform.task") or {}          # read by id: name the record type (the grant's scope)
     if task.get("status") != "done" or not task.get("decision"):
         return None
-    d = ctx.get(task["decision"]) or {}
+    d = ctx.get(task["decision"], "governance.decision") or {}
     choice = (m.get("options") or {}).get(d.get("selected"))
     if not choice:
         return {"id": d.get("id"), "choice": None, "problem": "the decision did not select one of the choices"}
@@ -514,7 +514,7 @@ def run_job(job, rs):
         if not item_id:
             continue
         mid = _match_id(job, item_id)
-        if ctx.get(mid):
+        if ctx.get(mid, "reconcile.match"):
             continue                                       # already known: it progresses below
         if started >= NEW_PER_RUN:
             break
@@ -531,7 +531,7 @@ def run_job(job, rs):
                 print(f"[reconcile] {m['item_id']}: try again next run — {str(e)[:120]}", flush=True)
                 continue
             if ch:
-                ctx.update(m["id"], **ch)
+                ctx.update(m["id"], "reconcile.match", **ch)
                 moved += 1
     return {"job": job["name"], "started": started, "advanced": moved}
 
