@@ -390,7 +390,9 @@ def route(req, maps, cat, binds):
         return maps[b["system"]], b.get("system_operation") or "", b.get("id")
     if req.get("system") in maps:                              # a system operation named directly (S3)
         return maps[req["system"]], name, None
-    return None
+    if cat and not req.get("system"):                          # 0.4.2: nobody can ever serve it — say so, don't wait forever
+        return "reject", "%s is not in the platform's operation catalogue (and the request names no system)" % (name or "(no operation)")
+    return None                                                # another system's request — not ours
 
 
 def _reject(req, oc, msg, m, st):

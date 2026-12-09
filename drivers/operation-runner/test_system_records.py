@@ -131,5 +131,33 @@ class Records(unittest.TestCase):
         self.assertEqual(sorted(run.merge_mappings({}, systems)), ["finance"])
 
 
+    def test_operation_not_in_the_catalogue_is_refused_not_left_waiting(self):
+        """Found on staging: requests for finance.set_invoice_status waited unseen — the catalogue lacked it."""
+        reset(); system(operations={"GetBudget": TRANSLATION}); binding()
+        rid = "ds:%s:integration/operation_request/x1" % T
+        STORE[rid] = {"schema": "integration.operation_request", "id": rid, "operation": "finance.set_invoice_status",
+                      "params": {"invoice_id": "INV-1"}, "body": {"status": "approved"}, "status": "pending",
+                      "requested_at": "2026-12-09T00:00:00Z"}
+        run.main()
+        self.assertEqual(STORE[rid]["status"], "rejected")
+        self.assertIn("not in the platform's operation catalogue", STORE[rid]["reason"])
+        self.assertEqual(SENT, [])
+
+    def test_another_systems_request_is_left_alone(self):
+        reset(); system(operations={"GetBudget": TRANSLATION}); binding()
+        rid = "ds:%s:integration/operation_request/x2" % T
+        STORE[rid] = {"schema": "integration.operation_request", "id": rid, "operation": "GetThing", "system": "elsewhere",
+                      "params": {}, "body": {}, "status": "pending", "requested_at": "2026-12-09T00:00:00Z"}
+        run.main()
+        self.assertEqual(STORE[rid]["status"], "pending")                  # another runner's system: not ours
+
+    def test_empty_catalogue_refuses_nothing(self):
+        reset(); STORE.clear(); system(operations={"GetBudget": TRANSLATION})   # no catalogue loaded at all
+        rid = "ds:%s:integration/operation_request/x3" % T
+        STORE[rid] = {"schema": "integration.operation_request", "id": rid, "operation": "finance.get_budget",
+                      "params": {"cost_centre": "CC-1"}, "body": {}, "status": "pending", "requested_at": "2026-12-09T00:00:00Z"}
+        run.main()
+        self.assertEqual(STORE[rid]["status"], "pending")                  # a catalogue that did not load is not "unknown"
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
