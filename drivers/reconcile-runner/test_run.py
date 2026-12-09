@@ -230,6 +230,33 @@ class Runner(unittest.TestCase):
 
 
 
+
+class Manifest(unittest.TestCase):
+    """Every record type the runner writes or reads must be declared — the broker refuses anything else (found on
+    staging: platform.case was written but not declared)."""
+    def test_every_written_type_is_declared(self):
+        import re
+        src = open(os.path.join(HERE, "run.py")).read()
+        meta = open(os.path.join(HERE, "meta.yaml")).read()
+        written = set(re.findall(r'ctx\.write\(\{"schema": "([a-z_.]+)"', src))
+        writes = set(re.search(r"(?m)^writes: \[(.*)\]", meta).group(1).replace(" ", "").split(","))
+        scoped = set(re.findall(r"verb: write, +scope: ([a-z_.]+)", meta))
+        self.assertTrue(written, "found no writes")
+        self.assertEqual(written - writes, set(), "written but not in `writes`")
+        self.assertEqual(written - scoped, set(), "written but no write scope")
+        self.assertEqual(writes, scoped, "`writes` and the write scopes differ")
+
+    def test_every_read_scope_is_declared(self):
+        import re
+        src = open(os.path.join(HERE, "run.py")).read()
+        meta = open(os.path.join(HERE, "meta.yaml")).read()
+        read = set(re.findall(r'ctx\.(?:get|update)\([^)]*?"([a-z_]+\.[a-z_]+)"', src)) | set(re.findall(r'ctx\.query\("([a-z_.]+)"', src))
+        reads = set(re.search(r"(?m)^reads: \[(.*)\]", meta).group(1).replace(" ", "").split(","))
+        scoped = set(re.findall(r"verb: read, +scope: ([a-z_.]+)", meta))
+        self.assertTrue(read)
+        self.assertEqual(read - reads, set(), "read but not in `reads`")
+        self.assertEqual(read - scoped, set(), "read but no read scope")
+
 class Settings(unittest.TestCase):
     """A declared setting left blank arrives as "" (Studio Test, installs): that is the default, not a crash."""
     def tearDown(self):
