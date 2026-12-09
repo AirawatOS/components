@@ -48,17 +48,16 @@ def reset(env=None):
     STORE[cid] = {"schema": "integration.operation", "id": cid, "name": OP, "params": ["cost_centre"], "status": "active"}
 
 
-def system(name="finance", tenant=T, **kw):
+def system(name="finance", tenant=T, operations=None, **kw):
     sid = f"ds:{tenant}:integration/system/{name}"
     STORE[sid] = dict({"schema": "integration.system", "id": sid, "name": name, "source_url": "http://new-host/finance",
-                       "secret": "FINANCE_API_KEY", "status": "active"}, **kw)
+                       "secret": "FINANCE_API_KEY", "status": "active", **({"operations": operations} if operations else {})}, **kw)
 
 
-def binding(translation=None, tenant=T):
+def binding(tenant=T):
     bid = f"ds:{tenant}:integration/binding/{OP}"
-    STORE[bid] = dict({"schema": "integration.binding", "id": bid, "operation": OP, "system": "finance",
-                       "component": run.COMPONENT, "system_operation": "GetBudget", "status": "active"},
-                      **({"translation": translation} if translation else {}))
+    STORE[bid] = {"schema": "integration.binding", "id": bid, "operation": OP, "system": "finance",
+                  "component": run.COMPONENT, "system_operation": "GetBudget", "status": "active"}
 
 
 def ask():
@@ -70,7 +69,7 @@ def ask():
 
 class Records(unittest.TestCase):
     def test_records_alone_no_mapping_json(self):
-        reset(); system(); binding(TRANSLATION); rid = ask()
+        reset(); system(operations={"GetBudget": TRANSLATION}); binding(); rid = ask()
         run.main()
         self.assertEqual(STORE[rid]["status"], "done", STORE[rid])
         self.assertEqual(STORE[rid]["result"], {"budget_id": "B-1", "amount": 10})
@@ -89,20 +88,30 @@ class Records(unittest.TestCase):
         self.assertEqual(STORE[rid]["status"], "done")
         self.assertEqual((SENT[0]["url"], SENT[0]["secret"]), ("http://new-host/finance/old/CC-1", "FINANCE_API_KEY"))
 
-    def test_binding_translation_wins_for_its_operation(self):
-        reset({"MAPPING_JSON": json.dumps(ENV_MAPPING)}); binding(TRANSLATION); rid = ask()
+    def test_record_operation_wins_others_kept(self):
+        env = {"systems": [dict(ENV_MAPPING["systems"][0], operations=dict(ENV_MAPPING["systems"][0]["operations"],
+                                                                            Other={"method": "GET", "path": "/x"}))]}
+        reset({"MAPPING_JSON": json.dumps(env)}); system(operations={"GetBudget": TRANSLATION}); binding(); ask()
         run.main()
-        self.assertEqual(SENT[0]["url"], "http://old-host/finance/budgets/CC-1")   # env system, binding's translation
+        self.assertEqual(SENT[0]["url"], "http://new-host/finance/budgets/CC-1")   # the record's translation
+        maps = run.merge_mappings(run.load_mappings(), run.systems_from_records(T))
+        self.assertEqual(sorted(maps["finance"]["operations"]), ["GetBudget", "Other"])   # MAPPING_JSON's other op kept
+
+    def test_binding_never_carries_the_translation(self):
+        """A binding travels in the organisation's package; a translation on it would overwrite production's."""
+        reset(); system(operations={"GetBudget": TRANSLATION}); binding()
+        self.assertNotIn("translation", STORE[f"ds:{T}:integration/binding/{OP}"])
 
     def test_other_organisations_records_are_ignored(self):
-        reset(); system(tenant="other", source_url="http://evil/finance"); binding(TRANSLATION, tenant="other"); rid = ask()
+        reset(); system(tenant="other", source_url="http://evil/finance", operations={"GetBudget": TRANSLATION})
+        binding(tenant="other"); rid = ask()
         run.main()
         self.assertEqual(SENT, [])
         self.assertEqual(STORE[rid]["status"], "rejected")                          # not connected in THIS organisation
         self.assertIn("not connected", STORE[rid]["reason"])
 
     def test_system_without_address_is_skipped(self):
-        reset(); system(source_url=None); binding(TRANSLATION); rid = ask()
+        reset(); system(source_url=None, operations={"GetBudget": TRANSLATION}); binding(); rid = ask()
         run.main()
         self.assertEqual(SENT, []); self.assertEqual(STORE[rid]["status"], "pending")   # nobody here serves it
 
@@ -112,15 +121,14 @@ class Records(unittest.TestCase):
         self.assertEqual(SENT[0]["url"], "http://old-host/finance/old/CC-1")
 
     def test_nothing_configured_says_so(self):
-        reset(); binding(TRANSLATION)
-        STORE.pop(f"ds:{T}:integration/binding/{OP}")
+        reset()
         self.assertEqual(run.main(), 0); self.assertEqual(SENT, [])
 
     def test_builtin_default_not_used_once_records_exist(self):
-        reset(); system(); binding(TRANSLATION)
-        systems, tr = run.systems_from_records(T, run.bindings(T))
-        self.assertEqual(run.load_mappings(allow_default=not systems and not tr), {})
-        self.assertEqual(sorted(run.merge_mappings({}, systems, tr)), ["finance"])
+        reset(); system(operations={"GetBudget": TRANSLATION}); binding()
+        systems = run.systems_from_records(T)
+        self.assertEqual(run.load_mappings(allow_default=not systems), {})
+        self.assertEqual(sorted(run.merge_mappings({}, systems)), ["finance"])
 
 
 if __name__ == "__main__":
