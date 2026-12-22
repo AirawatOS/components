@@ -81,8 +81,19 @@
   .tsub~.layer-btn,.tsub+.layer-btn{margin-left:14px;width:calc(100% - 14px)}
   .layer-btn.pin{border-color:var(--edge2);box-shadow:inset 0 0 0 1px var(--edge2)}
   .layer-btn.on.pin{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-  /* bottom half of the rail: Legend (top) then the "About this layer" explanation, pinned + scrollable */
-  .railbottom{flex:none;border-top:1px solid var(--edge);margin:8px -16px 0;padding:12px 16px 2px;max-height:48%;overflow:auto;display:flex;flex-direction:column;gap:14px}
+  /* 0.4.16: under an enabled layer the rail shows only a COMPACT legend + a "Details" button; the rest is in #details */
+  .minileg{margin:1px 0 6px;padding:5px 4px 4px 11px;border-left:2px solid var(--accent);font-size:11.5px;color:var(--muted);min-width:0}
+  .tsub~.minileg{margin-left:14px}
+  .mlbody:empty{display:none}
+  .mlbar{height:7px;border-radius:4px;margin:3px 0 2px}
+  .mlends{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .mlrow{display:flex;align-items:center;gap:6px;margin:2px 0;white-space:nowrap;min-width:0}
+  .mlrow i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #fff9}
+  .mlrow .mlt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .mlrow b{flex:none;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .mlmore{font-size:11px;color:var(--dim)}
+  .dbtn{margin-top:4px;border:1px solid var(--edge2);background:transparent;color:var(--accent);border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer}
+  .dbtn:hover,.dbtn[aria-expanded="true"]{border-color:var(--accent)}
   .explain{}
   .exhint{font-size:12px;color:var(--dim);margin:0;line-height:1.5}
   .extitle{font-size:13.5px;font-weight:700;color:var(--ink);margin:0 0 7px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -141,8 +152,21 @@
   .tip b{color:var(--accent)}
   .attrib{position:absolute;right:6px;bottom:6px;background:#0a1320cc;border:1px solid var(--edge);z-index:6;
     border-radius:5px;padding:2px 8px;font-size:10.5px;color:var(--muted)}
-  .trust{padding:18px 16px;border-left:1px solid var(--edge);overflow:auto;transition:padding .2s,opacity .15s}
-  .grid.rc0 .trust{padding:0;opacity:0;pointer-events:none;border:none}
+  .trust{padding:18px 16px;border-left:1px solid var(--edge);overflow:auto;min-width:0;background:var(--ground);transition:padding .2s,opacity .15s,visibility 0s}
+  .grid.rc0 .trust{padding:0;opacity:0;pointer-events:none;border:none;visibility:hidden;transition:padding .2s,opacity .15s,visibility 0s linear .22s}
+  /* 0.4.16 DETAILS panel: header (layer + close), an optional layer picker, then the sections in reading order */
+  .dhead{position:sticky;top:0;z-index:2;background:inherit;margin:-18px -16px 12px;padding:14px 16px 10px;border-bottom:1px solid var(--edge);display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+  .dtabs{flex:1;min-width:0;display:flex;gap:4px}
+  .dtabs button{flex:1;min-width:0;border:1px solid var(--edge2);background:transparent;color:var(--muted);border-radius:7px;font-size:12px;padding:5px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dtabs button[aria-selected="true"]{color:var(--accent);border-color:var(--accent);background:var(--panel2)}
+  #dname{display:block;font-size:14.5px;font-weight:650;color:var(--ink);outline:none;overflow-wrap:anywhere}
+  .dclose{flex:none;width:30px;height:30px;border:1px solid var(--edge2);background:transparent;color:var(--muted);border-radius:8px;cursor:pointer;font-size:18px;line-height:1}
+  .dclose:hover{color:var(--ink);border-color:var(--accent)}
+  .dhandle{display:none}
+  .dpick{margin:-8px 0 0}.dpick[hidden]{display:none}
+  .dpick select{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--edge2);border-radius:7px;font-size:12.5px;padding:5px 6px}
+  .dbody{display:flex;flex-direction:column;gap:16px;min-width:0}.dbody[hidden],.dtrust[hidden]{display:none}
+  .dactive{display:flex;flex-direction:column;gap:16px}.dactive[hidden]{display:none}
   .cov{border:1px solid var(--edge);border-radius:10px;padding:12px 13px;margin-bottom:10px;background:var(--panel)}
   .cov .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
   .cov .noun{font-weight:600;font-size:13px}
@@ -289,9 +313,22 @@
   .tfoot{margin-top:6px;color:var(--dim);font-size:11px;line-height:1.5}
   .dotc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
   /* phone (≤640 px): the layer rail becomes a sheet over the map; targets ≥40 px; inputs 16 px (no zoom-on-focus) */
+  @media (min-width:641px){ body.dtlopen #askwrap{right:calc(var(--rcw,340px) + 16px)!important} }
   @media (max-width:640px){
     .grid{grid-template-columns:0 1fr 0 !important;position:relative}
     .grid .map-wrap{grid-column:2;grid-row:1}.grid .trust{grid-column:3;grid-row:1}
+    /* 0.4.16: the details panel is a BOTTOM SHEET here (≤ 60% of the screen, scrolls inside) */
+    .grid .trust,.grid.rc0 .trust{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:60vh;max-height:60dvh;z-index:33;
+      background:var(--panel);border:0;border-top:1px solid var(--edge2);border-radius:14px 14px 0 0;box-shadow:0 -10px 30px #0008;
+      padding:0 14px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain;transition:transform .22s ease,visibility 0s}
+    .grid.rc0 .trust{transform:translateY(105%);opacity:1;transition:transform .22s ease,visibility 0s linear .22s}
+    .dhead{margin:0 -14px 10px;padding:6px 14px 10px}
+    .dhandle{display:block;flex-basis:100%;height:22px;border:0;background:none;cursor:grab;touch-action:none;position:relative;padding:0}
+    .dhandle::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--edge2)}
+    .dclose{width:40px;height:40px}.dtabs button{min-height:40px;font-size:13px}
+    .dbtn{min-height:40px;font-size:13px;padding:4px 12px}
+    .dpick select{font-size:16px;min-height:40px}
+    body.dtlopen #askwrap{display:none!important}
     header{flex-wrap:nowrap!important;padding:8px 10px 8px 56px;gap:10px;align-items:center}
     header .brand span,header .sub,#tourrestart{display:none!important}
     header .brand b{font-size:14px} header h1{font-size:15px;flex:1 1 auto}
@@ -324,18 +361,6 @@
     <div class="layerscroll" id="layerscroll">
       <div class="layers" id="layers"></div>
     </div>
-    <div class="railbottom">
-      <div class="legend" id="legend" hidden>
-        <p class="rail-h" style="margin-bottom:4px">Legend<button class="t5btn" id="t5btn" title="The five highest-ranked areas of this layer, pinned on the map">Top 5</button><button class="t5btn" id="b5btn" style="margin-left:4px" title="The five lowest-ranked areas of this layer, pinned on the map">Bottom 5</button></p>
-        <div class="bar" id="legbar"></div>
-        <div class="ends"><span id="legmin"></span><span id="legmax"></span></div>
-        <div class="rampsel" id="altsel"></div>
-        <div class="rampsel" id="rampsel"></div>
-        <div id="legmeta" style="margin-top:7px;color:var(--muted);font-size:11px;line-height:1.5"></div>
-      </div>
-      <div class="bdpanel" id="bdpanel" hidden></div>
-      <div class="explain" id="explain"></div>
-    </div>
   </aside>
 
   <div class="map-wrap">
@@ -351,7 +376,7 @@
     <div class="busy" id="busy" hidden></div>
     <div class="tip" id="tip"></div>
     <button class="railtog l" id="togL" title="Show/hide layers">‹</button>
-    <button class="railtog r" id="togR" title="Show/hide report">›</button>
+    <button class="railtog r" id="togR" title="Show/hide the right rail — layer details, coverage &amp; trust" aria-controls="details" aria-expanded="false" aria-label="Layer details">‹</button>
     <div class="zoomctl"><button id="tilt" class="rst" title="Toggle 2.5D view — extruded hex towers; ctrl/right-drag to orbit">⬢</button><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="zreset" class="rst" title="Reset view">⌖</button></div>
     <div class="bmctl" id="bmctl" title="Basemap style">
       <button class="bmbtn" data-bm="standard">🗺 Standard</button>
@@ -365,9 +390,38 @@
     <div class="attrib" id="attrib">Basemap © OpenStreetMap contributors</div>
   </div>
 
-  <div class="trust">
-    <p class="rail-h">Coverage &amp; trust report</p>
-    <div id="cov"></div>
+  <!-- 0.4.16: the right rail (was the Coverage & trust report alone) now has two sections: "Layer details" — everything
+       about the selected layer beyond its compact legend, which the left rail keeps — and the unchanged trust report.
+       Same rail, same #togR toggle, collapsed by default; a bottom sheet on a phone (the 0-width column was unusable there). -->
+  <div class="trust" id="details" role="complementary" aria-label="Layer details">
+    <div class="dhead">
+      <button class="dhandle" id="dhandle" type="button" aria-label="Close layer details" title="Close"></button>
+      <div class="dtabs" role="tablist" aria-label="Right rail sections">
+        <button type="button" role="tab" id="dtab-layer" data-sec="layer" aria-controls="dsec-layer" aria-selected="true">Layer details</button>
+        <button type="button" role="tab" id="dtab-cov" data-sec="cov" aria-controls="dsec-cov" aria-selected="false" tabindex="-1">Coverage &amp; trust</button>
+      </div>
+      <button class="dclose" id="dclose" type="button" aria-label="Close layer details" title="Close">×</button>
+    </div>
+    <div class="dbody" id="dsec-layer" role="tabpanel" aria-labelledby="dtab-layer">
+      <b id="dname" tabindex="-1">No layer selected</b>
+      <div class="dpick" id="dpick" hidden></div>
+      <div class="dactive" id="dactive">
+        <div class="legend" id="legend" hidden>
+          <p class="rail-h" style="margin-bottom:4px">Legend<button class="t5btn" id="t5btn" title="The five highest-ranked areas of this layer, pinned on the map">Top 5</button><button class="t5btn" id="b5btn" style="margin-left:4px" title="The five lowest-ranked areas of this layer, pinned on the map">Bottom 5</button></p>
+          <div class="bar" id="legbar"></div>
+          <div class="ends"><span id="legmin"></span><span id="legmax"></span></div>
+          <div class="rampsel" id="altsel"></div>
+          <div class="rampsel" id="rampsel"></div>
+          <div id="legmeta" style="margin-top:7px;color:var(--muted);font-size:11px;line-height:1.5"></div>
+        </div>
+        <div class="bdpanel" id="bdpanel" hidden></div>
+      </div>
+      <div class="explain" id="explain"></div>
+    </div>
+    <div class="dtrust" id="dsec-cov" role="tabpanel" aria-labelledby="dtab-cov" hidden>
+      <p class="rail-h">Coverage &amp; trust report</p>
+      <div id="cov"></div>
+    </div>
   </div>
 </div>
 
@@ -1449,8 +1503,7 @@ function render(){
   if(L&&d&&d.type==="hex"){ $("legend").hidden=false;
     $("legbar").style.background=rampCSS(layerRamp(L));
     drawRampSel(L); drawAltSel(L);
-    if(L.temporal){ $("legmin").textContent="0"; $("legmax").textContent=(d.thiClip?"≥ ":"")+L.fmt(d.thi); }
-    else { $("legmin").textContent=L.fmt(d.lo); $("legmax").textContent=(d.hiClip?"≥ ":"")+L.fmt(d.hi); }
+    { const [a,b]=hexEnds(L,d); $("legmin").textContent=a; $("legmax").textContent=b; }
     // per-layer provenance: freshness (newest observation in THIS layer), mean confidence, method/model.
     const m=SURFMETA[L.key]; const lm=$("legmeta");
     if(lm){ if(m){ const parts=[];
@@ -1463,8 +1516,7 @@ function render(){
   if(TL){ L=TL; d=DATA.data[TL.key]; }
   { let lc=document.getElementById("legcat"); const isPt=!!(L&&d&&d.type==="point");      // t14: categorical legend
     if(isPt){ if(!lc){ lc=document.createElement("div"); lc.id="legcat"; lc.className="legend"; const lg=$("legend"); lg.parentNode.insertBefore(lc,lg); }
-      const cnt=d.tiled?tiledCounts(L,d):{}; if(!d.tiled) d.rows.forEach(r=>{ const k=r.v==null?"":String(r.v); cnt[k]=(cnt[k]||0)+1; });
-      const keys=(L.cats||[]).map(c=>c.value); Object.keys(cnt).forEach(k=>{ if(!keys.includes(k)) keys.push(k); });
+      const {cnt,keys}=ptCounts(L,d);
       lc.innerHTML=(d.tiled?tiledHead(L,d):`<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${d.rows.length} on the map</div>`)+
         keys.filter(k=>cnt[k]).map(k=>{ const v=k===""?null:k, c=ptColor(L,v);
           return `<div style="display:flex;align-items:center;gap:7px;margin:3px 0;font-size:12px"><span style="width:11px;height:11px;border-radius:50%;background:rgb(${c.join(",")});box-shadow:0 0 0 1.5px #fff;flex:none"></span><span style="flex:1">${esc(ptLabel(L,v))}</span><b>${Number(cnt[k]).toLocaleString("en-IN")}</b></div>`; }).join("")+(d.tiled?tiledFoot(L,d):"");
@@ -1474,6 +1526,7 @@ function render(){
   if(TOP5_WANT){ const nl=LAYERS.find(l=>l.key===active), nd=nl&&DATA.data[nl.key];   // tour 13: follow the layer on screen
     if(nl&&nd&&nd.type==="hex"){ if(TOP5_KEY!==active) showTop5(nl,TOP5_WANT); } else if(TOP5_KEY) hideTop5(true); }
   else if(TOP5_KEY&&TOP5_KEY!==active) hideTop5();                // the card belongs to the layer it was made for
+  drawMini(); drawDetailsHead();                                    // 0.4.16
 }
 // colour choice per layer — only the presets that keep the layer's meaning (neutral / worse / better); per browser
 function layerLabel(L){ const f=(L&&L.alts||[]).find(x=>x.field===L.vf);   // tour 12b: name the field on screen
@@ -1916,6 +1969,97 @@ function areaHiLayer(){
     getLineColor:[250,204,21,255],lineWidthUnits:"pixels",getLineWidth:1.6,pickable:false,updateTriggers:{getPolygon:[AREA_HI.key]}});
 }
 function setBusy(msg){ const b=$("busy"); if(!b) return; if(!msg){ b.hidden=true; return; } b.textContent=msg; b.hidden=false; }
+// ── 0.4.16 DETAILS PANEL ──────────────────────────────────────────────────────────────────────────────────────────
+// The left rail lists the layers and, under each enabled one, only its COMPACT legend (swatch + label + count) and a
+// "Details" button. Everything else about a layer — the full legend and its controls, the area breakdown, the
+// description, About data, load status + Reload, the registry count — is in the collapsible #details panel (a bottom
+// sheet on a phone). Built from the same layer specs as before: no layer id or use case is named here.
+const PHONE_Q="(max-width:640px)";
+const isPhone=()=>{ try{ return matchMedia(PHONE_Q).matches; }catch(e){ return false; } };
+function dtlGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function dtlSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+let DTL_OPENER=null;
+const dtlOpen=()=>!$("app").classList.contains("rc0");
+function keyLabel(k){ const L=LAYERS.find(l=>l.key===k); if(L) return L.label; const o=OVL.find(x=>x.id===k); return o?o.label:String(k||""); }
+function enabledKeys(){                                            // the layers on the map now (+ the one pinned in the panel)
+  const ks=[]; if(active&&LAYERS.some(l=>l.key===active)) ks.push(active);
+  OVL.forEach(o=>{ if(!o.hidden&&OVLON[o.id]&&OVLON[o.id]()) ks.push(o.id); });
+  if(explainKey&&!ks.includes(explainKey)) ks.push(explainKey);
+  return ks; }
+function miniLegShell(k,label){
+  return `<div class="minileg"><div class="mlbody" data-mk="${esc(k)}"></div><button class="dbtn" type="button" data-dk="${esc(k)}" aria-controls="details" aria-expanded="false" aria-label="Details: ${esc(label)}">Details ›</button></div>`; }
+function mlRows(items){                                            // compact category rows (at most 8; the panel lists all)
+  const show=items.slice(0,8), more=items.length-show.length;
+  return show.map(x=>`<div class="mlrow"><i style="background:${x.c}"></i><span class="mlt" title="${esc(x.t)}">${esc(x.t)}</span><b>${Number(x.n).toLocaleString("en-IN")}</b></div>`).join("")
+    +(more>0?`<div class="mlmore">+${more} more in Details</div>`:""); }
+function ptCounts(L,d){                                            // per-category counts of a point layer (in view, or the overview totals)
+  const cnt=d.tiled?tiledCounts(L,d):{}; if(!d.tiled) d.rows.forEach(r=>{ const k=r.v==null?"":String(r.v); cnt[k]=(cnt[k]||0)+1; });
+  const keys=(L.cats||[]).map(c=>c.value); Object.keys(cnt).forEach(k=>{ if(!keys.includes(k)) keys.push(k); });
+  return {cnt,keys:keys.filter(k=>cnt[k])}; }
+function hexEnds(L,d){ return L.temporal?["0",(d.thiClip?"≥ ":"")+L.fmt(d.thi)]:[L.fmt(d.lo),(d.hiClip?"≥ ":"")+L.fmt(d.hi)]; }
+function miniLegHtml(k){
+  const L=LAYERS.find(l=>l.key===k);
+  if(L){ const d=k===active&&DATA.data[L.key]; if(!d) return "";
+    if(d.type==="point"){ const {cnt,keys}=ptCounts(L,d);
+      return mlRows(keys.map(x=>{ const v=x===""?null:x; return {c:`rgb(${ptColor(L,v).join(",")})`,t:ptLabel(L,v),n:cnt[x]}; })); }
+    if(d.type==="hex"){ const [a,b]=hexEnds(L,d);
+      return `<div class="mlbar" style="background:${rampCSS(layerRamp(L))}"></div><div class="mlends"><span>${esc(a)}</span><span>${esc(b)}</span></div>`; }
+    return ""; }
+  if(k==="issues"&&(DATA.issues||[]).length){ const cnt={}; for(const o of DATA.issues) cnt[o.cat]=(cnt[o.cat]||0)+1;
+    return mlRows(Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([c,n])=>({c:rgbcss(icol(c)),t:icatLabel(c),n}))); }
+  return ""; }
+function drawMini(){
+  document.querySelectorAll(".mlbody[data-mk]").forEach(el=>{ const h=miniLegHtml(el.dataset.mk); if(el._h!==h){ el._h=h; el.innerHTML=h; } });
+  const open=dtlOpen(); document.querySelectorAll(".dbtn[data-dk]").forEach(b=>b.setAttribute("aria-expanded",String(open&&b.dataset.dk===explainKey))); }
+function drawDetailsHead(){
+  const n=$("dname"); if(!n) return; const k=explainKey;
+  const t=k?keyLabel(k):"No layer selected"; if(n.textContent!==t) n.textContent=t;
+  const da=$("dactive"); if(da) da.hidden=!(k&&k===active);       // legend + breakdown belong to the layer drawn as cells/points
+  const pk=$("dpick"), ks=enabledKeys(), sig=ks.join("|")+"#"+(k||"");
+  if(pk&&pk.dataset.k!==sig){ pk.dataset.k=sig;
+    if(ks.length<2){ pk.hidden=true; pk.innerHTML=""; }
+    else { pk.hidden=false;
+      pk.innerHTML=`<select id="dpicks" aria-label="Layer shown in details">${ks.map(x=>`<option value="${esc(x)}"${x===k?" selected":""}>${esc(keyLabel(x))}</option>`).join("")}</select>`;
+      $("dpicks").onchange=e=>{ setExplain(e.target.value); render(); drawMini(); }; } } }
+function mapResize(){                                              // the map column changed width: redraw + re-read tiles in view
+  const go=()=>{ try{ if(deckgl) deckgl.redraw(true); }catch(e){} try{ window.dispatchEvent(new Event("resize")); }catch(e){} try{ scheduleTiles(); }catch(e){} };
+  requestAnimationFrame(go); setTimeout(go,260); }
+function setDetails(open,save){
+  const g=$("app"); if(!g) return; g.classList.toggle("rc0",!open); document.body.classList.toggle("dtlopen",open);
+  const t=$("togR"); if(t){ t.setAttribute("aria-expanded",String(open)); t.textContent=isPhone()?"ⓘ":(open?"›":"‹"); }
+  if(open&&isPhone()&&!g.classList.contains("lc0")){ g.classList.add("lc0"); $("togL").textContent="›"; }   // one sheet at a time
+  if(save!==false) dtlSet("aosVzDetailsOpen",open?"1":"0");
+  drawMini(); mapResize(); }
+function openDetails(k,opener){ DTL_OPENER=opener||null; if(k){ setExplain(k); setSection("layer"); } setDetails(true); render(); drawMini();
+  const n=k?$("dname"):$("dtab-"+(dtlGet("aosVzRailSection")==="cov"?"cov":"layer")); if(n) try{ n.focus({preventScroll:true}); }catch(e){} }
+function closeDetails(){ setDetails(false); let o=DTL_OPENER; DTL_OPENER=null;   // focus goes back where it came from
+  if(o&&!o.isConnected&&o.dataset&&o.dataset.dk) o=document.querySelector(`.dbtn[data-dk="${CSS.escape(o.dataset.dk)}"]`);
+  if(!o||!o.isConnected) o=$("togR"); try{ o.focus(); }catch(e){} }
+function setSection(sec,save){                                     // the rail's two sections; the choice is remembered
+  sec=sec==="cov"?"cov":"layer";
+  [["layer","dtab-layer","dsec-layer"],["cov","dtab-cov","dsec-cov"]].forEach(([k,t,p])=>{ const on=k===sec;
+    $(t).setAttribute("aria-selected",String(on)); $(t).tabIndex=on?0:-1; $(p).hidden=!on; });
+  $("details").setAttribute("aria-label",sec==="cov"?"Coverage and trust report":"Layer details");
+  if(save!==false) dtlSet("aosVzRailSection",sec); }
+function initDetails(){
+  document.querySelectorAll(".dtabs [role=tab]").forEach(b=>{ b.onclick=()=>setSection(b.dataset.sec);
+    b.onkeydown=e=>{ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ e.preventDefault(); const o=b.dataset.sec==="layer"?"cov":"layer"; setSection(o); $("dtab-"+o).focus(); } }; });
+  setSection(dtlGet("aosVzRailSection")||"layer",false);
+  $("layers").addEventListener("click",e=>{ const b=e.target.closest(".dbtn[data-dk]"); if(!b) return; e.stopPropagation();
+    if(dtlOpen()&&explainKey===b.dataset.dk) closeDetails(); else openDetails(b.dataset.dk,b); });
+  $("togR").onclick=()=>{ if(dtlOpen()) closeDetails(); else openDetails(null,$("togR")); };
+  $("dclose").onclick=closeDetails;
+  const hd=$("dhandle"), sh=$("details"); let y0=null, dy=0;     // phone: tap the handle or drag the sheet down to close
+  hd.addEventListener("pointerdown",e=>{ y0=e.clientY; dy=0; try{ hd.setPointerCapture(e.pointerId); }catch(x){} });
+  hd.addEventListener("pointermove",e=>{ if(y0==null) return; dy=Math.max(0,e.clientY-y0); sh.style.transform=dy?`translateY(${dy}px)`:""; });
+  const end=()=>{ if(y0==null) return; const d=dy; y0=null; dy=0; sh.style.transform=""; if(d>60) closeDetails(); else if(d<6) closeDetails(); };
+  hd.addEventListener("pointerup",end); hd.addEventListener("pointercancel",()=>{ y0=null; dy=0; sh.style.transform=""; });
+  hd.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); closeDetails(); } });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&dtlOpen()&&sh.contains(document.activeElement)){ e.stopPropagation(); closeDetails(); } },true);
+  { const k=dtlGet("aosVzDetailKey"); if(k&&!explainKey&&(LAYERS.some(l=>l.key===k)||OVL.some(o=>o.id===k&&!o.hidden))) explainKey=k; }
+  setDetails(!isPhone()&&dtlGet("aosVzDetailsOpen")==="1",false);  // first visit: collapsed — the map gets the room
+  try{ matchMedia(PHONE_Q).addEventListener("change",()=>setDetails(dtlOpen(),false)); }catch(e){}
+}
 // ── Registry-driven layer TREE ─────────────────────────────────────────────────────────────────
 // Groups + subgroups come from each viz.layer descriptor (group / subgroup / solution), NOT hardcoded here.
 // Any solution that publishes a viz.layer carrying a group/subgroup slots into this tree automatically:
@@ -1960,11 +2104,11 @@ function buildTree(){                                  // → {group:{sub:[leaf]
 function grpKeys(tree){ return Object.keys(tree).sort((a,b)=>{
   let ia=GRP_ORDER.indexOf(a), ib=GRP_ORDER.indexOf(b); ia=ia<0?99:ia; ib=ib<0?99:ib; return ia-ib || a.localeCompare(b); }); }
 function isOpen(k){ return !!(treeOpen && treeOpen[k]===true); }   // default COLLAPSED until the user opens a group
-function setExplain(key){ explainKey=key; drawExplain(); }
+function setExplain(key){ explainKey=key; dtlSet("aosVzDetailKey",key||""); drawExplain(); }
 let EX_OPEN=(()=>{ try{ return localStorage.getItem("aosExplainOpen")!=="0"; }catch(e){ return true; } })();
 const exHead=()=>`<p class="rail-h extog" id="extog" title="${EX_OPEN?"Hide":"Show"} the layer description">About this layer <span>${EX_OPEN?"▾ hide":"▸ show"}</span></p>`;
 function drawExplain(){
-  const box=$("explain"); if(!box) return;
+  const box=$("explain"); if(!box) return; drawDetailsHead();
   if(!box.dataset.tog){ box.dataset.tog="1";
     box.addEventListener("click",e=>{ if(!e.target.closest("#extog")) return; EX_OPEN=!EX_OPEN;
       try{ localStorage.setItem("aosExplainOpen",EX_OPEN?"1":"0"); }catch(x){} drawExplain(); }); }
@@ -2008,12 +2152,12 @@ function drawExplain(){
       `<div style="display:flex;align-items:center;gap:7px;margin:3px 0;font-size:12px">
          <span style="width:11px;height:11px;border-radius:50%;background:${rgbcss(icol(c))};box-shadow:inset 0 0 0 1px #0006;flex:none"></span>
          <span style="flex:1">${esc(icatLabel(c))}</span><b>${n}</b></div>`).join("");
-    catLegend=`<div style="margin-top:9px"><p class="rail-h" style="margin:0 0 4px">Categories on the map</p>${rows}</div>`;
+    catLegend=`<div style="margin-bottom:16px"><p class="rail-h" style="margin:0 0 4px">Categories on the map</p>${rows}</div>`;
   }
-  box.innerHTML=exHead()+``
+  box.innerHTML=catLegend+exHead()+``                              // 0.4.16: the counts lead, as in the panel's order
     +`<div class="extitle">${esc(leaf.label)}${leaf.unit?` <span class="exunit">${esc(leaf.unit)}</span>`:""}${sol}</div>`
     +`<p class="exbody">${esc(leaf.interp||"No description provided for this layer.")}</p>`
-    +provHtml(leaf)+statusHtml+catLegend;
+    +provHtml(leaf)+statusHtml;
   const rb=$("exreload"); if(rb) rb.onclick=()=>reloadOverlay(explainKey);
   if(st && !st.loading && st.total===undefined) fetchTotal(explainKey);   // lazily fetch the authoritative registry count
 }
@@ -2504,15 +2648,17 @@ function drawLayers(){
           html+=`<button class="layer-btn ${on?"on":""} ${pin?"pin":""}" data-k="${L.key}">
             <span class="swatch" style="background:${rampCSS(layerRamp(L)).replace('90deg','135deg')}"></span>
             <span class="lb"><b>${esc(L.label)}</b>${meta?`<span>${meta}</span>`:""}</span></button>`;
+          if(on) html+=miniLegShell(L.key,L.label);                           // 0.4.16
         } else { const o=it.o, on=OVLON[o.id](), pin=explainKey===o.id;
           html+=`<button class="layer-btn ${on?"on":""} ${pin?"pin":""}" data-ov="${o.id}">
             <span class="swatch" style="background:${o.dot};box-shadow:inset 0 0 0 1px #0005"></span>
             <span class="lb"><b>${esc(o.label)}</b><span>${on?"shown":"map overlay"}</span></span></button>`;
+          if(on) html+=miniLegShell(o.id,o.label);                            // 0.4.16
         }
       }
     }
   }
-  $("layers").innerHTML=html;
+  $("layers").innerHTML=html; drawMini();
   document.querySelectorAll('.tgrp[data-tg]').forEach(el=>el.onclick=()=>{ treeOpen=treeOpen||{}; const k="g:"+el.dataset.tg; treeOpen[k]=!isOpen(k); drawLayers(); });
   document.querySelectorAll('.tsub[data-ts]').forEach(el=>el.onclick=()=>{ treeOpen=treeOpen||{}; const k="s:"+el.dataset.ts; treeOpen[k]=!isOpen(k); drawLayers(); });
   document.querySelectorAll('.layer-btn[data-k]').forEach(b=>b.onclick=async()=>{             // CHOROPLETH leaf (exclusive) + pin explanation
@@ -2659,10 +2805,9 @@ function fitView(bbox){
     render();                                                  // re-emit layers with extruded:mode3d (updateTriggers)
   };
   const g=$("app");
-  $("togL").onclick=()=>{g.classList.toggle("lc0");$("togL").textContent=g.classList.contains("lc0")?"›":"‹";};
+  $("togL").onclick=()=>{g.classList.toggle("lc0");$("togL").textContent=g.classList.contains("lc0")?"›":"‹"; mapResize();};
   try{ if(matchMedia("(max-width:640px)").matches){ g.classList.add("lc0"); $("togL").textContent="›"; } }catch(e){}   // 0.4.15
-  $("togR").onclick=()=>{g.classList.toggle("rc0");$("togR").textContent=g.classList.contains("rc0")?"‹":"›";};
-  $("togR").textContent=g.classList.contains("rc0")?"‹":"›";   // right rail (Coverage & trust) starts collapsed
+  initDetails(); drawLayers(); drawExplain(); render();         // 0.4.16: the details panel (collapsed unless this viewer left it open)
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") exitDrill(); });
   initPlaceSearch();   // Esc leaves the drilled cell
   const hint=$("drillhint"); hint.classList.add("show"); setTimeout(()=>hint.classList.remove("show"),4200);
