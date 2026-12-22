@@ -312,6 +312,29 @@
   .bdmore,.tzoom{margin-top:6px;border:1px solid var(--edge2);background:var(--panel2);color:var(--muted);border-radius:7px;font-size:12px;padding:5px 9px;cursor:pointer}
   .tfoot{margin-top:6px;color:var(--dim);font-size:11px;line-height:1.5}
   .dotc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+  /* 0.4.17 — viewer-chosen filters (descriptor filter_fields) + the zoomed-out dot-density view */
+  .fltpanel[hidden]{display:none}
+  .fltpanel{margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--edge)}
+  .fltf{margin:0 0 10px;border:0;padding:0;min-width:0}
+  .fltf legend{font-size:12px;color:var(--ink);font-weight:600;padding:0;margin:0 0 4px;display:flex;gap:6px;align-items:baseline;width:100%}
+  .fltf legend span{font-weight:400;color:var(--dim);font-size:11px}
+  .fchips{display:flex;flex-wrap:wrap;gap:4px}
+  .fchip,.fseg button,.fclr,.fall,.ovmode button{border:1px solid var(--edge2);background:var(--panel2);color:var(--muted);border-radius:999px;font-size:11.5px;padding:3px 9px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fchip[aria-pressed="true"],.fseg button[aria-pressed="true"],.ovmode button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:transparent}
+  .fseg,.ovmode{display:inline-flex;gap:4px;flex-wrap:wrap}
+  .fsearch{width:100%;box-sizing:border-box;background:var(--panel2);color:var(--ink);border:1px solid var(--edge2);border-radius:7px;font-size:12px;padding:4px 7px;margin-bottom:4px}
+  .flist{max-height:170px;overflow:auto;border:1px solid var(--edge);border-radius:7px;padding:3px 6px}
+  .flist label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ink);padding:2px 0;cursor:pointer;min-width:0}
+  .flist label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .flist label[hidden]{display:none}
+  .frange{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .frange input{width:92px;box-sizing:border-box;background:var(--panel2);color:var(--ink);border:1px solid var(--edge2);border-radius:7px;font-size:12px;padding:4px 6px}
+  .fnote{font-size:11px;color:var(--dim);margin:2px 0 6px;line-height:1.45}
+  .mlflt{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 2px;align-items:center}
+  .mlflt .fclr{color:var(--accent);border-color:var(--accent);background:transparent;display:inline-flex;gap:5px;align-items:center}
+  .fclr .ft{overflow:hidden;text-overflow:ellipsis;min-width:0}.fclr .fx{flex:none}
+  .fall{background:transparent}
+  .ovmode{margin:5px 0 2px}
   /* phone (≤640 px): the layer rail becomes a sheet over the map; targets ≥40 px; inputs 16 px (no zoom-on-focus) */
   @media (min-width:641px){ body.dtlopen #askwrap{right:calc(var(--rcw,340px) + 16px)!important} }
   @media (max-width:640px){
@@ -339,6 +362,9 @@
     .grid.lc0 aside{width:0}
     .railtog{width:40px;height:40px}
     .bdtabs button,.bdrow,.bdmore,.tzoom,.layer-btn{min-height:40px}
+    .fchip,.fseg button,.fclr,.fall,.ovmode button{min-height:40px;font-size:13px;padding:4px 12px}
+    .fsearch,.frange input{font-size:16px;min-height:40px}
+    .flist label{min-height:40px}
     .bdsel,#psq{font-size:16px;min-height:40px}
     .cellpanel{left:8px!important;right:8px!important;width:auto!important;max-height:45vh;overflow:auto}
     .top5{left:8px;right:8px;width:auto}
@@ -414,6 +440,7 @@
           <div class="rampsel" id="rampsel"></div>
           <div id="legmeta" style="margin-top:7px;color:var(--muted);font-size:11px;line-height:1.5"></div>
         </div>
+        <div class="fltpanel" id="fltpanel" hidden></div>
         <div class="bdpanel" id="bdpanel" hidden></div>
       </div>
       <div class="explain" id="explain"></div>
@@ -900,7 +927,7 @@ async function loadPoints(L){
   const out=[];
   for(const o of rows){ const c=posOf(getPath(o,L.posf)); if(!c) continue;
     const j=J?J.get(o.id):null, v=J?(j?j.v:null):getPath(o,L.vf);
-    out.push({_pt:1,c,v,name:getPath(o,L.titlef)||o.id,j:j?j.rec:null,jn:j?j.n:0}); }
+    out.push({_pt:1,c,v,name:getPath(o,L.titlef)||o.id,j:j?j.rec:null,jn:j?j.n:0,f:fvals(L,o)}); }
   return {type:"point",rows:out};
 }
 async function ensureLayer(L){                                 // fetch a choropleth layer's data ON DEMAND (cached)
@@ -1101,7 +1128,8 @@ async function load(){
                   grp:d.group||"",sub:d.subgroup||"",sol:d.solution||"",
                   interp:d.interpretation||d.description||"", alts:(Array.isArray(d.fields)?d.fields:[]).filter(f=>f&&f.field), vf0:d.value_field, geom:d.geometry||"cell", posf:d.position_field||"location", cats:Array.isArray(d.categories)?d.categories:[], join:d.join||null, titlef:d.title_field||"name", flt:d.filters||null,
                   lid:d.layer_id||null, tile:(d.tile&&d.tile.field)?d.tile:null, ovl:d.overview_layer||null,   // 0.4.15
-                  dispf:(Array.isArray(d.display_fields)?d.display_fields:[]).filter(f=>f&&f.field), bd:d.breakdown||null}); }
+                  dispf:(Array.isArray(d.display_fields)?d.display_fields:[]).filter(f=>f&&f.field), bd:d.breakdown||null,
+                  ff:normFF(d.filter_fields)}); }   // 0.4.17: viewer-chosen filters (viz.layer 0.4.1; absent = none)
     linkSpecs(specs);   // t14: point-layer fields   // tree taxonomy + "how to read it" — REGISTRY-driven
     return specs; };
   const probe=async()=>{ const pr={}; await Promise.all(schemas.map(async s=>{ pr[s]=await has(s); })); return pr; };
@@ -1180,7 +1208,7 @@ function dataLayer(){
   }
   if(d.type==="point"&&d.tiled) return tiledLayers(L,d);           // 0.4.15: overview cells / visible tiles
   if(d.type==="point"){                                            // t14: categorical point layer
-    return new deck.ScatterplotLayer({id:"points-"+L.key,data:d.rows,pickable:true,getPosition:r=>r.c,
+    return new deck.ScatterplotLayer({id:"points-"+L.key,data:ptRows(L,d),pickable:true,getPosition:r=>r.c,
       getFillColor:r=>[...ptColor(L,r.v),240],radiusUnits:"pixels",getRadius:drillCell?9:7,radiusMinPixels:5,
       stroked:true,getLineColor:[255,255,255,235],lineWidthUnits:"pixels",getLineWidth:1.6,updateTriggers:{getFillColor:[active]}}); }
   return cellsLayer(L,d);
@@ -1498,7 +1526,7 @@ function render(){
   // legend
   let L=LAYERS.find(l=>l.key===active), d=L&&DATA.data[L.key];
   const TL=(L&&d&&d.tiled)?L:null;                                 // 0.4.15: a tiled point layer — its overview's ramp below min zoom
-  if(TL){ scheduleTiles(); const O=ovOf(TL), od=O&&DATA.data[O.key]; if(O&&od&&od.type==="hex"&&!tilesOn(TL)){ L=O; d=od; } }
+  if(TL){ scheduleTiles(); const O=ovOf(TL), od=O&&DATA.data[O.key]; if(O&&od&&od.type==="hex"&&!tilesOn(TL)&&!dotsOn(TL)){ L=O; d=od; } }
   drawBreakdown(TL||L);
   if(L&&d&&d.type==="hex"){ $("legend").hidden=false;
     $("legbar").style.background=rampCSS(layerRamp(L));
@@ -1517,7 +1545,7 @@ function render(){
   { let lc=document.getElementById("legcat"); const isPt=!!(L&&d&&d.type==="point");      // t14: categorical legend
     if(isPt){ if(!lc){ lc=document.createElement("div"); lc.id="legcat"; lc.className="legend"; const lg=$("legend"); lg.parentNode.insertBefore(lc,lg); }
       const {cnt,keys}=ptCounts(L,d);
-      lc.innerHTML=(d.tiled?tiledHead(L,d):`<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${d.rows.length} on the map</div>`)+
+      lc.innerHTML=(d.tiled?tiledHead(L,d):`<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${ptRows(L,d).length} on the map${fltActive(L).length?" (filtered)":""}</div>`)+
         keys.filter(k=>cnt[k]).map(k=>{ const v=k===""?null:k, c=ptColor(L,v);
           return `<div style="display:flex;align-items:center;gap:7px;margin:3px 0;font-size:12px"><span style="width:11px;height:11px;border-radius:50%;background:rgb(${c.join(",")});box-shadow:0 0 0 1.5px #fff;flex:none"></span><span style="flex:1">${esc(ptLabel(L,v))}</span><b>${Number(cnt[k]).toLocaleString("en-IN")}</b></div>`; }).join("")+(d.tiled?tiledFoot(L,d):"");
       lc.hidden=false; } else if(lc) lc.hidden=true; }
@@ -1526,7 +1554,7 @@ function render(){
   if(TOP5_WANT){ const nl=LAYERS.find(l=>l.key===active), nd=nl&&DATA.data[nl.key];   // tour 13: follow the layer on screen
     if(nl&&nd&&nd.type==="hex"){ if(TOP5_KEY!==active) showTop5(nl,TOP5_WANT); } else if(TOP5_KEY) hideTop5(true); }
   else if(TOP5_KEY&&TOP5_KEY!==active) hideTop5();                // the card belongs to the layer it was made for
-  drawMini(); drawDetailsHead();                                    // 0.4.16
+  drawMini(); drawDetailsHead(); drawFilters();                     // 0.4.16 · 0.4.17 the Filter section
 }
 // colour choice per layer — only the presets that keep the layer's meaning (neutral / worse / better); per browser
 function layerLabel(L){ const f=(L&&L.alts||[]).find(x=>x.field===L.vf);   // tour 12b: name the field on screen
@@ -1792,6 +1820,183 @@ function tip(info){
                   return `<b>${esc(L?L.fmt(fv):fv)}</b>${o.grp?` <span style="color:var(--muted)">water in ${esc(fmtT((L.times||[])[tIdx]))}</span>`:""}${nm} · <span style="color:var(--muted)">${esc(cellWhere(o))}</span>${lakeLine(o)}`; })();
   t.innerHTML=label; t.style.left=info.x+"px"; t.style.top=info.y+"px"; t.style.opacity=1;
 }
+// ── 0.4.17 VIEWER-CHOSEN FILTERS (viz.layer 0.4.1 `filter_fields`) + DOT-DENSITY BELOW min_zoom ─────────────────────
+// A descriptor may list the record fields a viewer may filter on: {field (dotted path), label, kind: category |
+// boolean | range, values?, unit?, min?, max?}. Absent → no Filter section. The choices are remembered per layer in
+// this browser. A tiled layer applies them to the records it reads (see refreshTiles); a layer loaded whole applies
+// them to its loaded records. The zoomed-out overview cells are area totals and are NOT filtered (said on screen).
+// Below min_zoom a tiled layer with `tile.overview_counts` draws each overview cell's category totals as dots
+// (N = round(count / k), k chosen for the cells in view so the map stays under DOTS_CAP dots), placed at seeded
+// random positions inside the cell — stable on every redraw. Nothing here names a layer or a use case.
+var FLTS={}, FLT_FANOUT=4, DOTS_CAP=40000, FSEARCH={};
+function normFF(a){ if(!Array.isArray(a)) return []; const seen=new Set(), out=[];
+  for(const f of a){ if(!f||typeof f.field!=="string"||!f.field||seen.has(f.field)||!["category","boolean","range"].includes(f.kind)) continue;
+    seen.add(f.field);
+    out.push({field:f.field,kind:f.kind,label:String(f.label||f.field.split(".").pop().replace(/_/g," ")),unit:f.unit?String(f.unit):"",
+      values:Array.isArray(f.values)?f.values.filter(v=>v&&v.value!=null&&v.value!=="").map(v=>({value:String(v.value),label:String(v.label!=null&&v.label!==""?v.label:v.value)})):null,
+      min:typeof f.min==="number"&&isFinite(f.min)?f.min:null, max:typeof f.max==="number"&&isFinite(f.max)?f.max:null}); }
+  return out; }
+function fvals(L,o){ if(!L||!(L.ff||[]).length) return undefined; const f={}; for(const x of L.ff) f[x.field]=getPath(o,x.field); return f; }
+const fget=(r,fld)=>r&&r.f?r.f[fld]:undefined;
+function fvSeen(L,d,o){                                            // a category without declared values offers those seen
+  for(const f of (L.ff||[])){ if(f.kind!=="category"||f.values) continue; const v=getPath(o,f.field); if(v==null||v==="") continue;
+    d._fv=d._fv||{}; const S=d._fv[f.field]||(d._fv[f.field]=new Set()); if(S.size<200) S.add(String(v)); } }                     // a drawn row keeps only its filter-field values
+function fltKey(L){ return "aosVzFilter:"+L.key; }
+function fltClean(L,s){ const out={}; if(!s||typeof s!=="object") return out;
+  const num=x=>typeof x==="number"&&isFinite(x)?x:null;
+  for(const f of (L.ff||[])){ const x=s[f.field]; if(!x||typeof x!=="object") continue;
+    if(f.kind==="category"&&Array.isArray(x.vals)){ let v=[...new Set(x.vals.map(String))];
+      if(f.values){ const ok=new Set(f.values.map(y=>y.value)); v=v.filter(y=>ok.has(y)); } if(v.length) out[f.field]={vals:v}; }
+    else if(f.kind==="boolean"&&typeof x.v==="boolean") out[f.field]={v:x.v};
+    else if(f.kind==="range"){ const mn=num(x.min), mx=num(x.max); if(mn!=null||mx!=null) out[f.field]={min:mn,max:mx}; } }
+  return out; }
+function fltState(L){ if(!FLTS[L.key]){ let s=null; try{ s=JSON.parse(localStorage.getItem(fltKey(L))||"null"); }catch(e){} FLTS[L.key]=fltClean(L,s); }
+  return FLTS[L.key]; }
+function fltActive(L){ if(!L||!(L.ff||[]).length) return []; const s=fltState(L); return L.ff.filter(f=>s[f.field]).map(f=>[f,s[f.field]]); }
+function fltSig(L){ return JSON.stringify(fltActive(L).map(([f,x])=>[f.field,x])); }
+function fltSave(L){ const s=fltState(L);
+  try{ if(Object.keys(s).length) localStorage.setItem(fltKey(L),JSON.stringify(s)); else localStorage.removeItem(fltKey(L)); }catch(e){} }
+function fltSet(L,field,val){ const s=fltState(L); if(val) s[field]=val; else delete s[field]; fltSave(L); fltChanged(L); }
+function fltClear(L){ FLTS[L.key]={}; fltSave(L); fltChanged(L); }
+function fltChanged(L){ const d=DATA&&DATA.data&&DATA.data[L.key];
+  if(d&&d.tiled){ d.fgen=(d.fgen||0)+1; d.tiles=new Map(); d.inflight=new Set(); d.capped=new Set(); d.failed=new Map(); d.err=0;   // new tile cache
+    d.rows=[]; if(L.key===active){ TILE_SIG=""; scheduleTiles(true); } }
+  render(); drawLayers(); }
+function boolOf(x){ if(x===true||x===1) return true; if(x===false||x===0) return false;
+  const t=String(x==null?"":x).trim().toLowerCase(); return ["true","yes","y","1"].includes(t)?true:(["false","no","n","0"].includes(t)?false:null); }
+function fltPred(L,get){ const act=fltActive(L); if(!act.length) return null; get=get||getPath;
+  return o=>act.every(([f,x])=>{ const v=get(o,f.field);
+    if(f.kind==="category") return v!=null&&x.vals.includes(String(v));
+    if(f.kind==="boolean") return boolOf(v)===x.v;
+    const n=typeof v==="number"?v:parseFloat(v); if(!isFinite(n)) return false;
+    return (x.min==null||n>=x.min)&&(x.max==null||n<=x.max); }); }
+function fltQuery(L){                                              // what of the filters the registry read can carry
+  const eq={}, multi=[], fixed=L.flt||{};
+  for(const [f,x] of fltActive(L)){ if(f.field in fixed) continue;   // a fixed descriptor filter wins (still checked after)
+    if(f.kind==="category"){ if(x.vals.length===1) eq[f.field]=x.vals[0]; else multi.push([f.field,x.vals]); }
+    else if(f.kind==="boolean") eq[f.field]=x.v?"true":"false"; }     // equality is on the field's text form
+  let combos=[{}]; const n=multi.reduce((a,m)=>a*m[1].length,1);
+  if(multi.length&&n<=FLT_FANOUT) for(const [fld,vals] of multi) combos=combos.flatMap(c=>vals.map(v=>Object.assign({},c,{[fld]:v})));
+  return {eq,combos}; }
+function ptRows(L,d){                                              // a whole-loaded point layer: its rows after the filters
+  const p=fltPred(L,fget); if(!p) return d.rows; const sig=fltSig(L);
+  if(d._fsig!==sig||d._fsrc!==d.rows){ d._frows=d.rows.filter(p); d._fsig=sig; d._fsrc=d.rows; } return d._frows; }
+function fltValues(L,f){                                           // declared values, else the values in the loaded records
+  if(f.values) return f.values; const d=DATA.data[L.key], seen=new Set(), sel=(fltState(L)[f.field]||{}).vals||[];
+  const add=r=>{ const v=fget(r,f.field); if(v!=null&&v!==""&&seen.size<200) seen.add(String(v)); };
+  if(d&&d.tiled){ for(const v of ((d._fv||{})[f.field]||[])) if(seen.size<200) seen.add(v); } else if(d&&d.rows) d.rows.forEach(add);
+  sel.forEach(v=>seen.add(v)); return [...seen].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(v=>({value:v,label:v})); }
+function fnum(x){ return x==null?"":Number(x).toLocaleString("en-IN"); }
+function fltText(L,f,x){
+  if(f.kind==="category"){ const vs=fltValues(L,f), lab=v=>{ const m=vs.find(y=>y.value===v); return m?m.label:v; };
+    return x.vals.length===1?lab(x.vals[0]):lab(x.vals[0])+" +"+(x.vals.length-1); }
+  if(f.kind==="boolean") return x.v?"Yes":"No";
+  const u=f.unit?" "+f.unit:"";
+  return x.min!=null&&x.max!=null?fnum(x.min)+"–"+fnum(x.max)+u:(x.min!=null?"≥ "+fnum(x.min)+u:"≤ "+fnum(x.max)+u); }
+function miniExtra(L,d){                                           // left rail, under the compact legend
+  let h=""; const act=fltActive(L), below=!!(d.tiled&&!tilesOn(L));
+  if(below&&dotsCapable(L)){ const dm=dotsOn(L);
+    h+=`<div class="ovmode" role="group" aria-label="Zoomed-out view"><button type="button" data-ovm="dots" data-ovk="${esc(L.key)}" aria-pressed="${dm}">Dots</button><button type="button" data-ovm="shaded" data-ovk="${esc(L.key)}" aria-pressed="${!dm}">Shaded</button></div>`;
+    if(dm){ const dd=dotsData(L); if(dd&&dd.k) h+=`<div class="fnote">${esc(dotsNote(dd.k))}</div>`; } }
+  if(act.length){
+    h+=`<div class="mlflt">`+act.map(([f,x])=>{ const t=f.label+": "+fltText(L,f,x);
+        return `<button type="button" class="fclr" data-fclr="${esc(f.field)}" data-flk="${esc(L.key)}" title="${esc(t)}" aria-label="Remove filter ${esc(t)}"><span class="ft">${esc(t)}</span><span class="fx" aria-hidden="true">✕</span></button>`; }).join("")
+      +`<button type="button" class="fall" data-fall="${esc(L.key)}">Clear all</button></div>`;
+    h+=`<div class="fnote">${act.length} filter${act.length>1?"s":""} · ${below?"City totals ignore filters":"counts in view are filtered"}</div>`; }
+  return h; }
+document.addEventListener("click",e=>{ const t=e.target&&e.target.closest&&e.target.closest("[data-fclr],[data-fall],[data-ovm]"); if(!t) return;
+  e.stopPropagation(); const k=t.dataset.flk||t.dataset.fall||t.dataset.ovk, L=LAYERS.find(l=>l.key===k); if(!L) return;
+  if(t.dataset.ovm){ dtlSet("aosVzOvMode:"+L.key,t.dataset.ovm); const d=DATA.data[L.key]; if(d) d._dotsSig=null; render(); drawMini(); return; }
+  if(t.dataset.fall) fltClear(L); else fltSet(L,t.dataset.fclr,null);
+  const b=document.querySelector(`.dbtn[data-dk="${CSS.escape(L.key)}"]`); if(b) try{ b.focus({preventScroll:true}); }catch(x){} });
+function drawFilters(){                                            // right rail → Layer details → Filter
+  const el=$("fltpanel"); if(!el) return;
+  const L=LAYERS.find(l=>l.key===explainKey&&l.key===active), d=L&&DATA.data[L.key], ff=(L&&L.ff)||[];
+  if(!L||!ff.length||!d||d.type!=="point"){ if(!el.hidden){ el.hidden=true; el.innerHTML=""; el.dataset.sig=""; } return; }
+  const vals=ff.map(f=>f.kind==="category"?fltValues(L,f):null), below=!!(d.tiled&&!tilesOn(L)), act=fltActive(L), st=fltState(L);
+  const sig=L.key+"|"+fltSig(L)+"|"+vals.map(v=>v?v.length:"").join(",")+"|"+below;
+  if(el.dataset.sig===sig&&!el.hidden) return;
+  const ae=document.activeElement, fk=ae&&el.contains(ae)?ae.dataset.fk:null;
+  let h=`<p class="rail-h" style="margin-bottom:6px">Filter</p>`;
+  if(d.tiled) h+=`<div class="fnote">${below?`Applies to the records shown from zoom ${minZoom(L)}. `:""}Counts in view are filtered.</div>`;
+  if(below&&act.length) h+=`<div class="fnote"><b>City totals ignore filters</b> — zoom in to see the filtered records.</div>`;
+  ff.forEach((f,i)=>{ const x=st[f.field];
+    h+=`<fieldset class="fltf"><legend>${esc(f.label)}${f.unit&&f.kind!=="range"?` <span>${esc(f.unit)}</span>`:""}${x?` <button type="button" class="fall" data-fact="clr" data-fi="${i}" data-fk="x${i}" aria-label="Clear ${esc(f.label)}">clear</button>`:""}</legend>`;
+    if(f.kind==="category"){ const vs=vals[i], on=new Set((x&&x.vals)||[]);
+      if(!vs.length) h+=`<div class="fnote">No values yet — zoom in to load records.</div>`;
+      else if(vs.length<=12) h+=`<div class="fchips">`+vs.map((v,j)=>`<button type="button" class="fchip" data-fact="cat" data-fi="${i}" data-fv="${esc(v.value)}" data-fk="c${i}_${j}" aria-pressed="${on.has(v.value)}" title="${esc(v.label)}">${esc(v.label)}</button>`).join("")+`</div>`;
+      else { const q=FSEARCH[L.key+"|"+f.field]||"";
+        h+=`<input class="fsearch" type="search" data-fi="${i}" data-fk="s${i}" value="${esc(q)}" placeholder="Search ${vs.length} values${on.size?" · "+on.size+" chosen":""}" aria-label="Search ${esc(f.label)}">`
+          +`<div class="flist" role="group" aria-label="${esc(f.label)}">`+vs.map((v,j)=>`<label data-ft="${esc(v.label.toLowerCase())}"><input type="checkbox" data-fact="cat" data-fi="${i}" data-fv="${esc(v.value)}" data-fk="c${i}_${j}"${on.has(v.value)?" checked":""}><span title="${esc(v.label)}">${esc(v.label)}</span></label>`).join("")+`</div>`; } }
+    else if(f.kind==="boolean"){ const cur=x?(x.v?"yes":"no"):"any";
+      h+=`<div class="fseg" role="group" aria-label="${esc(f.label)}">`+[["any","Any"],["yes","Yes"],["no","No"]].map(([k,t])=>`<button type="button" data-fact="bool" data-fi="${i}" data-fb="${k}" data-fk="b${i}${k}" aria-pressed="${cur===k}">${t}</button>`).join("")+`</div>`; }
+    else { const r=x||{};
+      h+=`<div class="frange"><label>Min <input type="number" inputmode="decimal" step="any" data-fact="min" data-fi="${i}" data-fk="mn${i}" value="${r.min!=null?r.min:""}" placeholder="${f.min!=null?esc(f.min):""}" aria-label="${esc(f.label)} minimum"></label>`
+        +`<label>Max <input type="number" inputmode="decimal" step="any" data-fact="max" data-fi="${i}" data-fk="mx${i}" value="${r.max!=null?r.max:""}" placeholder="${f.max!=null?esc(f.max):""}" aria-label="${esc(f.label)} maximum"></label>${f.unit?`<span>${esc(f.unit)}</span>`:""}</div>`; }
+    h+=`</fieldset>`; });
+  if(act.length) h+=`<button type="button" class="fall" data-fact="all" data-fk="all">Clear all filters</button>`;
+  el.innerHTML=h; el.hidden=false; el.dataset.sig=sig;
+  el.querySelectorAll(".fsearch").forEach(fltSearch);
+  if(fk){ const n=el.querySelector(`[data-fk="${CSS.escape(fk)}"]`); if(n) try{ n.focus({preventScroll:true}); }catch(e){} }
+  if(!el._wired){ el._wired=true;
+    const cur=()=>LAYERS.find(l=>l.key===explainKey&&l.key===active);
+    const toggle=(L,f,v)=>{ const s=new Set(((fltState(L)[f.field]||{}).vals)||[]); if(s.has(v)) s.delete(v); else s.add(v); fltSet(L,f.field,s.size?{vals:[...s]}:null); };
+    el.addEventListener("click",e=>{ const b=e.target.closest("button[data-fact]"); const L=cur(); if(!b||!L) return; const f=L.ff[+b.dataset.fi];
+      if(b.dataset.fact==="all") return fltClear(L); if(!f) return;
+      if(b.dataset.fact==="clr") return fltSet(L,f.field,null);
+      if(b.dataset.fact==="cat") return toggle(L,f,b.dataset.fv);
+      if(b.dataset.fact==="bool") return fltSet(L,f.field,b.dataset.fb==="any"?null:{v:b.dataset.fb==="yes"}); });
+    el.addEventListener("change",e=>{ const t=e.target, L=cur(); if(!L||!t.dataset) return; const f=L.ff[+t.dataset.fi]; if(!f) return;
+      if(t.dataset.fact==="cat") return toggle(L,f,t.dataset.fv);
+      if(t.dataset.fact==="min"||t.dataset.fact==="max"){ const r=Object.assign({min:null,max:null},fltState(L)[f.field]||{});
+        const v=t.value.trim()===""?null:parseFloat(t.value); r[t.dataset.fact]=(v!=null&&isFinite(v))?v:null;
+        fltSet(L,f.field,(r.min!=null||r.max!=null)?r:null); } });
+    el.addEventListener("input",e=>{ const t=e.target; if(!t.classList||!t.classList.contains("fsearch")) return; const L=cur(); if(!L) return;
+      const f=L.ff[+t.dataset.fi]; if(f) FSEARCH[L.key+"|"+f.field]=t.value; fltSearch(t); }); } }
+function fltSearch(inp){ const q=inp.value.trim().toLowerCase(), list=inp.nextElementSibling; if(!list) return;
+  list.querySelectorAll("label[data-ft]").forEach(l=>{ l.hidden=!!q&&!l.dataset.ft.includes(q); }); }
+// dot density
+function dotsCapable(L){ return !!(L&&L.tile&&L.tile.overview_counts&&typeof L.tile.overview_counts==="object"&&Object.keys(L.tile.overview_counts).length&&ovOf(L)); }
+function dotsOn(L){ return dotsCapable(L)&&dtlGet("aosVzOvMode:"+L.key)!=="shaded"; }
+function niceK(x){ if(!(x>1)) return 1; const p=Math.pow(10,Math.floor(Math.log10(x))); for(const m of [1,2,5,10]) if(m*p>=x) return m*p; return 10*p; }
+function dotsNote(k){ return `each dot ≈ ${k.toLocaleString("en-IN")} record${k>1?"s":""} · positions approximate — zoom in for exact locations`; }
+function dotsPlan(L){                                              // the overview cells in view, their total and k
+  const O=ovOf(L), od=O&&DATA.data[O.key]; if(!od||!od.rows) return null;
+  let b=null; try{ b=deckgl.getViewports()[0].getBounds(); }catch(e){}
+  let cells=od.rows;
+  if(b){ const px=(b[2]-b[0])*0.15, py=(b[3]-b[1])*0.15, w=b[0]-px, s=b[1]-py, e=b[2]+px, n=b[3]+py;
+    cells=od.rows.filter(c=>{ let p=c.c; if(!p&&c.h3&&window.h3){ try{ const q=h3.cellToLatLng(c.h3); p=[q[1],q[0]]; }catch(x){} }
+      return p&&p[0]>=w&&p[0]<=e&&p[1]>=s&&p[1]<=n; }); }
+  const oc=L.tile.overview_counts; let T=0;
+  for(const c of cells) for(const fld of Object.values(oc)){ const x=c.a&&c.a[fld]; if(typeof x==="number"&&x>0) T+=x; }
+  const k=niceK(T/DOTS_CAP); return {cells,T,k,sig:k+"|"+cells.length+"|"+cells.map(c=>c.h3).join(",")}; }
+function dotsSig(L){ const p=dotsPlan(L); return p?p.sig:""; }
+function hashS(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function mulberry(a){ return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function inPoly(x,y,P){ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const [xi,yi]=P[i],[xj,yj]=P[j];
+  if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; }
+function cellDots(cache,h,cat,n){                                  // n seeded positions inside the cell (grown, never reshuffled)
+  const key=h+"|"+cat; let e=cache.get(key);
+  if(!e){ let bd=[]; try{ bd=h3.cellToBoundary(h).map(q=>[q[1],q[0]]); }catch(x){}
+    const xs=bd.map(p=>p[0]), ys=bd.map(p=>p[1]);
+    e={bd,box:bd.length?[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]:null,r:mulberry(hashS(key)),ps:[]}; cache.set(key,e); }
+  if(!e.box) return e.ps;
+  const [x0,y0,x1,y1]=e.box; let guard=0;
+  while(e.ps.length<n&&guard<n*30+50){ guard++; const x=x0+(x1-x0)*e.r(), y=y0+(y1-y0)*e.r(); if(inPoly(x,y,e.bd)) e.ps.push([x,y]); }
+  return e.ps; }
+function dotsData(L){
+  const d=DATA.data[L.key]; if(!d) return null; const P=dotsPlan(L); if(!P) return null;
+  if(d._dotsSig===P.sig&&d._dots) return d._dots;
+  const oc=L.tile.overview_counts, tot={};
+  for(const [cat,fld] of Object.entries(oc)){ tot[cat]=0; for(const c of P.cells){ const x=c.a&&c.a[fld]; if(typeof x==="number"&&x>0) tot[cat]+=x; } }
+  const cats=Object.keys(oc).sort((a,b)=>tot[b]-tot[a]);         // the commonest first, so rarer categories sit on top
+  if(!d._dc||d._dc.size>40000) d._dc=new Map();
+  const pts=[];
+  for(const cat of cats){ const col=[...ptColor(L,cat),235], fld=oc[cat];
+    for(const c of P.cells){ const x=c.a&&c.a[fld]; if(!c.h3||!(typeof x==="number"&&x>0)) continue;
+      const n=Math.round(x/P.k); if(!n) continue; const ps=cellDots(d._dc,c.h3,cat,n);
+      for(let i=0;i<n&&i<ps.length;i++) pts.push({p:ps[i],c:col}); } }
+  d._dots={pts,k:P.k,total:P.T}; d._dotsSig=P.sig; return d._dots; }
 // ── 0.4.15 TILED POINT LAYERS + AREA BREAKDOWN (viz.layer 0.4.0) ─────────────────────────────────────────────────
 // A point layer that names a `tile` ({field, res, min_zoom, limit, max_tiles, overview_counts}) is never loaded whole.
 // Below min_zoom the map draws its `overview_layer` (an H3 cell layer, by layer_id) and the legend totals come from
@@ -1825,7 +2030,7 @@ async function initTiled(L){
 }
 function scheduleTiles(now){ if(TILE_T) clearTimeout(TILE_T); TILE_T=setTimeout(refreshTiles, now?0:250); }
 function tileFields(L){ const top=p=>String(p||"").split(".")[0];
-  return [...new Set([L.posf,L.vf,L.titlef,L.tile.field].concat((L.dispf||[]).map(f=>f.field)).map(top).filter(Boolean))]; }
+  return [...new Set([L.posf,L.vf,L.titlef,L.tile.field].concat((L.dispf||[]).map(f=>f.field),(L.ff||[]).map(f=>f.field)).map(top).filter(Boolean))]; }
 function visibleCells(L){
   let b=null; try{ b=deckgl.getViewports()[0].getBounds(); }catch(e){}
   if(!b||!window.h3) return {cells:[],total:0};
@@ -1843,32 +2048,47 @@ function rebuildTiled(L,d){
 async function refreshTiles(){
   TILE_T=null; const L=LAYERS.find(l=>l.key===active), d=L&&DATA.data[L.key];
   if(!L||!d||!d.tiled||!deckgl) return;
-  if(!tilesOn(L)){ if(d.vis.length||TILE_SIG){ d.vis=[]; d.rows=[]; TILE_SIG=""; render(); drawLayers(); } return; }
+  if(!tilesOn(L)){ if(d.vis.length||TILE_SIG){ d.vis=[]; d.rows=[]; TILE_SIG=""; render(); drawLayers(); }
+    else if(dotsOn(L)&&dotsSig(L)!==d._dotsSig) render();          // 0.4.17: the dots follow the cells in view
+    return; }
   const {cells,total}=visibleCells(L); const sig=L.key+"|"+cells.join(",");
   d.vis=cells; d.more=Math.max(0,total-cells.length);
   if(sig!==TILE_SIG){ const was=TILE_SIG; TILE_SIG=sig; rebuildTiled(L,d); render(); if(!was) drawLayers(); }
   const now=Date.now(), need=cells.filter(h=>!d.tiles.has(h)&&!d.inflight.has(h)&&!(now-(d.failed.get(h)||0)<15000));   // a failed cell waits 15 s
   if(!need.length) return;
   const lim=Math.max(1,Math.min(5000,+(L.tile.limit)||2000)), fields=tileFields(L);
-  const fetchOne=async h=>{ d.inflight.add(h);
-    try{ const r=await bridge("/bridge/query",{app_id:APPID,schema:L.src,filter:Object.assign({},L.flt||{},{[L.tile.field]:h}),limit:lim,fields});
-      if(!r||r.error) throw new Error("read");
-      const raw=(r.results||r.objects||[]).map(x=>x.object||x), pts=[];
-      for(const o of raw){ const c=posOf(getPath(o,L.posf)); if(!c) continue;
+  // 0.4.17: the viewer's filters. Single-value category + yes/no choices go INTO the read as equality filters (the
+  // registry's only filter form); a category with several values is one read per value when that is ≤ FLT_FANOUT
+  // reads per cell, else it is applied here after the read; a range is always applied here. The descriptor's own
+  // fixed `filters` win over a viewer choice on the same field. Each filter change starts a new generation.
+  const gen=d.fgen||0, inf=d.inflight, FQ=fltQuery(L), pred=fltPred(L);
+  const fetchOne=async h=>{ inf.add(h);
+    try{ const raw=[]; let capped=false;
+      for(const combo of FQ.combos){
+        const r=await bridge("/bridge/query",{app_id:APPID,schema:L.src,filter:Object.assign({},FQ.eq,combo,L.flt||{},{[L.tile.field]:h}),limit:lim,fields});
+        if(!r||r.error) throw new Error("read");
+        const got=(r.results||r.objects||[]).map(x=>x.object||x); if(got.length>=lim) capped=true; for(const o of got) raw.push(o); }
+      if(gen!==(d.fgen||0)) return;                                 // the filters changed while this cell was read
+      const pts=[];
+      for(const o of raw){ fvSeen(L,d,o); if(pred&&!pred(o)) continue; const c=posOf(getPath(o,L.posf)); if(!c) continue;
         const dv=[]; for(const f of (L.dispf||[])){ const x=getPath(o,f.field); if(x==null||x==="") continue;
           dv.push([f.label||String(f.field).replace(/_/g," "), typeof x==="number"?fmtFor(f.unit||"")(x):String(x)]); }
-        pts.push({_pt:1,c,v:getPath(o,L.vf),name:String(getPath(o,L.titlef)||""),dv,h}); }
-      d.tiles.set(h,pts); d.failed.delete(h); if(raw.length>=lim) d.capped.add(h); else d.capped.delete(h);
-    }catch(e){ d.err++; d.failed.set(h,Date.now()); }
-    finally{ d.inflight.delete(h); }
-    if(active===L.key&&d.vis.includes(h)){ rebuildTiled(L,d); render(); } };
-  for(let i=0;i<need.length;i+=6) await Promise.all(need.slice(i,i+6).map(fetchOne));   // six at a time, never a burst
+        pts.push({_pt:1,c,v:getPath(o,L.vf),name:String(getPath(o,L.titlef)||""),dv,h,f:fvals(L,o)}); }
+      d.tiles.set(h,pts); d.failed.delete(h); if(capped) d.capped.add(h); else d.capped.delete(h);
+    }catch(e){ if(gen===(d.fgen||0)){ d.err++; d.failed.set(h,Date.now()); } }
+    finally{ inf.delete(h); }
+    if(gen===(d.fgen||0)&&active===L.key&&d.vis.includes(h)){ rebuildTiled(L,d); render(); } };
+  for(let i=0;i<need.length;i+=6){ if(gen!==(d.fgen||0)) break; await Promise.all(need.slice(i,i+6).map(fetchOne)); }   // six at a time, never a burst
+  if(gen!==(d.fgen||0)) return;
   if(active===L.key){ drawLayers(); render(); }                    // the list's "N in view" + the legend footer
   if(d.tiles.size>400){ for(const k of [...d.tiles.keys()]){ if(d.tiles.size<=300) break; if(!d.vis.includes(k)) d.tiles.delete(k); } }
 }
 function tiledLayers(L,d){
-  const O=ovOf(L), od=O&&DATA.data[O.key], on=tilesOn(L), out=[];
-  if(od&&od.type==="hex") out.push(cellsLayer(O,od,{id:"cells-ov",alpha:on?0.15:1,pickable:!on}));
+  const O=ovOf(L), od=O&&DATA.data[O.key], on=tilesOn(L), out=[], dots=!on&&dotsOn(L);
+  if(od&&od.type==="hex") out.push(cellsLayer(O,od,{id:"cells-ov",alpha:on?0.15:(dots?0.12:1),pickable:!on}));
+  if(dots){ const dd=dotsData(L); if(dd&&dd.pts.length) out.push(new deck.ScatterplotLayer({id:"dots-"+L.key,data:dd.pts,pickable:false,
+    getPosition:p=>p.p,getFillColor:p=>p.c,radiusUnits:"pixels",getRadius:1.5,radiusMinPixels:1,stroked:false,
+    opacity:Math.min(1,layerAlpha+0.3)})); }
   if(on) out.push(new deck.ScatterplotLayer({id:"tiles-"+L.key,data:d.rows,pickable:true,getPosition:r=>r.c,
     getFillColor:r=>[...ptColor(L,r.v),235],radiusUnits:"meters",getRadius:3,radiusMinPixels:1.6,radiusMaxPixels:9,
     stroked:view.zoom>=17,getLineColor:[255,255,255,220],lineWidthUnits:"pixels",getLineWidth:0.8,
@@ -1885,11 +2105,13 @@ function tiledCounts(L,d){
 function asOf(L){ const O=ovOf(L), od=O&&DATA.data[O.key]; let m="";
   if(od&&od.rows) for(const c of od.rows){ const t=c.a&&c.a.observed_at; if(t&&t>m) m=t; } return m?String(m).slice(0,10):""; }
 function tiledHead(L,d){
-  const on=tilesOn(L), n=d.rows.length;
-  return `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${on?n.toLocaleString("en-IN")+" in view":"whole area"}</div>`; }
+  const on=tilesOn(L), n=d.rows.length, fl=fltActive(L).length;
+  return `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${on?n.toLocaleString("en-IN")+" in view"+(fl?" (filtered)":""):"whole area"}</div>`; }
 function tiledFoot(L,d){
   const on=tilesOn(L), mz=minZoom(L), a=asOf(L), bits=[];
-  if(!on) bits.push(`Zoom in to see each one (from zoom ${mz}). Click a cell to go there.`);
+  if(!on){ const dd=dotsOn(L)&&dotsData(L); if(dd&&dd.k) bits.push(dotsNote(dd.k));
+    if(fltActive(L).length) bits.push("City totals ignore filters.");
+    bits.push(`Zoom in to see each one (from zoom ${mz}). Click a cell to go there.`); }
   else { if(d.inflight.size) bits.push(`loading ${d.inflight.size} more cell${d.inflight.size>1?"s":""}…`);
     if(d.more) bits.push(`${d.more} more cells around the edge — zoom in or move to see them`);
     const cap=d.vis.filter(h=>d.capped.has(h)).length; if(cap) bits.push(`${cap} cell${cap>1?"s":""} show only the first ${(+L.tile.limit||2000).toLocaleString("en-IN")}`);
@@ -1993,7 +2215,7 @@ function mlRows(items){                                            // compact ca
   return show.map(x=>`<div class="mlrow"><i style="background:${x.c}"></i><span class="mlt" title="${esc(x.t)}">${esc(x.t)}</span><b>${Number(x.n).toLocaleString("en-IN")}</b></div>`).join("")
     +(more>0?`<div class="mlmore">+${more} more in Details</div>`:""); }
 function ptCounts(L,d){                                            // per-category counts of a point layer (in view, or the overview totals)
-  const cnt=d.tiled?tiledCounts(L,d):{}; if(!d.tiled) d.rows.forEach(r=>{ const k=r.v==null?"":String(r.v); cnt[k]=(cnt[k]||0)+1; });
+  const cnt=d.tiled?tiledCounts(L,d):{}; if(!d.tiled) ptRows(L,d).forEach(r=>{ const k=r.v==null?"":String(r.v); cnt[k]=(cnt[k]||0)+1; });
   const keys=(L.cats||[]).map(c=>c.value); Object.keys(cnt).forEach(k=>{ if(!keys.includes(k)) keys.push(k); });
   return {cnt,keys:keys.filter(k=>cnt[k])}; }
 function hexEnds(L,d){ return L.temporal?["0",(d.thiClip?"≥ ":"")+L.fmt(d.thi)]:[L.fmt(d.lo),(d.hiClip?"≥ ":"")+L.fmt(d.hi)]; }
@@ -2001,7 +2223,7 @@ function miniLegHtml(k){
   const L=LAYERS.find(l=>l.key===k);
   if(L){ const d=k===active&&DATA.data[L.key]; if(!d) return "";
     if(d.type==="point"){ const {cnt,keys}=ptCounts(L,d);
-      return mlRows(keys.map(x=>{ const v=x===""?null:x; return {c:`rgb(${ptColor(L,v).join(",")})`,t:ptLabel(L,v),n:cnt[x]}; })); }
+      return mlRows(keys.map(x=>{ const v=x===""?null:x; return {c:`rgb(${ptColor(L,v).join(",")})`,t:ptLabel(L,v),n:cnt[x]}; }))+miniExtra(L,d); }
     if(d.type==="hex"){ const [a,b]=hexEnds(L,d);
       return `<div class="mlbar" style="background:${rampCSS(layerRamp(L))}"></div><div class="mlends"><span>${esc(a)}</span><span>${esc(b)}</span></div>`; }
     return ""; }
