@@ -335,6 +335,18 @@
   .fclr .ft{overflow:hidden;text-overflow:ellipsis;min-width:0}.fclr .fx{flex:none}
   .fall{background:transparent}
   .ovmode{margin:5px 0 2px}
+  /* 0.4.18 — the Selected section (a clicked record's declared fields) at the top of Layer details */
+  .selpanel[hidden]{display:none}
+  .selpanel{border:1px solid #facc15;border-radius:10px;padding:8px 10px 10px;background:var(--panel2);min-width:0}
+  .selhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .selhead .rail-h{margin:0}
+  .selx{flex:none;width:28px;height:28px;border:1px solid var(--edge2);background:transparent;color:var(--muted);border-radius:7px;cursor:pointer;font-size:13px;line-height:1}
+  .selx:hover{color:var(--ink);border-color:var(--accent)}
+  .seltitle{font-size:13.5px;color:var(--ink);overflow-wrap:anywhere;line-height:1.35}.seltitle b{font-weight:650}
+  .selcat{font-size:12px;color:var(--muted);margin:2px 0 6px 15px}
+  .seldl{margin:0;display:flex;flex-direction:column;gap:5px}
+  .seldl div{display:grid;grid-template-columns:minmax(84px,38%) 1fr;gap:8px;font-size:12px;line-height:1.4;min-width:0}
+  .seldl dt{color:var(--muted);overflow-wrap:anywhere}.seldl dd{margin:0;color:var(--ink);overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
   /* phone (≤640 px): the layer rail becomes a sheet over the map; targets ≥40 px; inputs 16 px (no zoom-on-focus) */
   @media (min-width:641px){ body.dtlopen #askwrap{right:calc(var(--rcw,340px) + 16px)!important} }
   @media (max-width:640px){
@@ -349,6 +361,7 @@
     .dhandle{display:block;flex-basis:100%;height:22px;border:0;background:none;cursor:grab;touch-action:none;position:relative;padding:0}
     .dhandle::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--edge2)}
     .dclose{width:40px;height:40px}.dtabs button{min-height:40px;font-size:13px}
+    .selx{width:40px;height:40px;font-size:15px}
     .dbtn{min-height:40px;font-size:13px;padding:4px 12px}
     .dpick select{font-size:16px;min-height:40px}
     body.dtlopen #askwrap{display:none!important}
@@ -431,6 +444,7 @@
     <div class="dbody" id="dsec-layer" role="tabpanel" aria-labelledby="dtab-layer">
       <b id="dname" tabindex="-1">No layer selected</b>
       <div class="dpick" id="dpick" hidden></div>
+      <div class="selpanel" id="selpanel" hidden aria-live="polite"></div>
       <div class="dactive" id="dactive">
         <div class="legend" id="legend" hidden>
           <p class="rail-h" style="margin-bottom:4px">Legend<button class="t5btn" id="t5btn" title="The five highest-ranked areas of this layer, pinned on the map">Top 5</button><button class="t5btn" id="b5btn" style="margin-left:4px" title="The five lowest-ranked areas of this layer, pinned on the map">Bottom 5</button></p>
@@ -910,7 +924,7 @@ function ptTip(L,o){ const col=ptColor(L,o.v);
     if(x!=null&&x!=="") h+=`<br><span style="color:var(--muted)">${esc(String(f).replace(/_/g," "))}: ${esc(x)}</span>`; }
   if(o.jn>1) h+=`<br><span style="color:var(--muted)">worst of ${o.jn} records in the latest period</span>`;
   if(L.join&&!o.j) h+=`<br><span style="color:var(--muted)">no ${esc(String(L.join.schema).split(".").pop().replace(/_/g," "))} yet</span>`;
-  for(const f of (o.dv||[])) h+=`<br><span style="color:var(--muted)">${esc(f[0])}: </span>${esc(f[1])}`;   // 0.4.15: declared fields only
+  for(const f of hoverRows(L,o)) h+=`<br><span style="color:var(--muted)">${esc(f[0])}: </span>${esc(f[1])}`;   // 0.4.18: declared fields only, tiled or not
   return h; }
 async function loadPoints(L){
   let rows=await qAll(L.src,50000,L.key);
@@ -925,11 +939,112 @@ async function loadPoints(L){
       keep.sort((a,b)=>rank(getPath(a,L.join.value_field))-rank(getPath(b,L.join.value_field)));
       J.set(k,{v:getPath(keep[0],L.join.value_field),rec:keep[0],n:keep.length}); } }
   const out=[];
-  for(const o of rows){ const c=posOf(getPath(o,L.posf)); if(!c) continue;
-    const j=J?J.get(o.id):null, v=J?(j?j.v:null):getPath(o,L.vf);
-    out.push({_pt:1,c,v,name:getPath(o,L.titlef)||o.id,j:j?j.rec:null,jn:j?j.n:0,f:fvals(L,o)}); }
-  return {type:"point",rows:out};
+  for(const o of rows){ const r=featRow(L,o); if(!r) continue;
+    const j=J?J.get(o.id):null; if(J) r.v=j?j.v:null; r.j=j?j.rec:null; r.jn=j?j.n:0; out.push(r); }
+  return {type:"point",poly:L.geom==="polygon",rows:out};
 }
+// ── 0.4.18 CLICK FOR DETAILS + POLYGON LAYERS (viz.layer 0.4.2) ─────────────────────────────────────────────────────
+// A layer drawn record by record (point or polygon, tiled or loaded whole) keeps on each drawn row only the fields its
+// descriptor declares (display_fields + hover_fields) — never the whole record. Hover: title, category and up to three
+// short fields (hover_fields, else the first short display_fields). Click: the record is selected — the right rail's
+// Layer details opens on a "Selected" section listing every display field in declared order (a bottom sheet on a
+// phone), and the map outlines it. A polygon layer draws each record's GeoJSON Polygon / MultiPolygon from
+// geometry_field (holes kept; every part pickable and resolved to its record), coloured like the point layers; below
+// polygon_min_zoom (optional) it draws one dot per record instead. Nothing here names a layer or a use case.
+let SEL=null;                                                      // {key, row}: the selected record of the active layer
+const perRec=L=>!!L&&(L.geom==="point"||L.geom==="polygon");      // drawn record by record (not as cells)
+function keptFields(L){ return L._kf||(L._kf=[...new Set((L.dispf||[]).map(f=>f.field).concat(L.hovf||[]))]); }
+function pickX(L,o){ const ks=keptFields(L); if(!ks.length) return undefined; const x={};
+  for(const k of ks){ const v=getPath(o,k); if(v!=null&&v!=="") x[k]=v; } return x; }
+function fdef(L,k){ return (L.dispf||[]).find(f=>f.field===k)||{field:k}; }
+function flabel(f){ return String(f.label||String(f.field).split(".").pop().replace(/_/g," ")); }
+const NUMF=new Intl.NumberFormat("en-IN",{maximumFractionDigits:2});
+function fmtVal(f,v){                                              // a declared field's value as text ("" = not shown)
+  if(v==null||v==="") return "";
+  if(typeof v==="boolean") return v?"Yes":"No";
+  if(Array.isArray(v)) return v.filter(x=>x!=null&&x!==""&&typeof x!=="object").map(String).join(", ");
+  if(typeof v==="object") return "";
+  const u=String(f.unit||"").trim();
+  if(typeof v==="number"){ if(!isFinite(v)) return ""; const n=NUMF.format(v);
+    if(/^₹/.test(u)){ const rest=u.replace(/^₹\s*/,""); return "₹ "+n+(rest?" "+rest:""); }
+    if(!u&&/(^|_)inr(_|$)/i.test(String(f.field).split(".").pop())) return "₹ "+n;
+    if(u==="pct") return n+"%";
+    return u?n+" "+u:n; }
+  const t=String(v).trim(); if(!t) return "";
+  return u&&/^-?\d+(\.\d+)?$/.test(t)?fmtVal(f,+t):t; }          // numeric text with a unit is formatted as a number
+function fshow(L,f,v){ const t=fmtVal(f,v); if(!t||typeof v!=="string") return t;   // a declared category label wins
+  const ff=(L.ff||[]).find(x=>x.field===f.field&&x.kind==="category"&&x.values), m=ff&&ff.values.find(y=>y.value===v);
+  return m?m.label:t; }
+function hoverRows(L,o){                                           // ≤ 3 short [label, text] pairs for the tooltip
+  const x=(o&&o.x)||{}, out=[], decl=!!(L&&L.hovf);
+  const ks=decl?L.hovf:((L&&L.dispf)||[]).map(f=>f.field).filter(k=>k!==L.vf&&k!==L.titlef);
+  for(const k of ks){ if(out.length>=3) break; const f=fdef(L,k), t=fshow(L,f,x[k]); if(!t||(!decl&&t.length>40)) continue;
+    out.push([flabel(f),t.length>60?t.slice(0,57)+"…":t]); }
+  return out; }
+function ringOk(r){ return Array.isArray(r)&&r.length>=4&&Array.isArray(r[0])&&isFinite(r[0][0])&&isFinite(r[0][1]); }
+function polyParts(g){                                             // GeoJSON → [[outer, hole…], …] (one entry per part)
+  if(!g||typeof g!=="object") return [];
+  if(g.type==="Feature") return polyParts(g.geometry);
+  const one=P=>(Array.isArray(P)&&ringOk(P[0]))?[P.filter(ringOk)]:[];
+  if(g.type==="Polygon") return one(g.coordinates);
+  if(g.type==="MultiPolygon"&&Array.isArray(g.coordinates)) return g.coordinates.flatMap(one);
+  if(g.type==="GeometryCollection"&&Array.isArray(g.geometries)) return g.geometries.flatMap(polyParts);
+  return []; }
+function ringMean(r){ let x=0,y=0,n=0; for(const p of r){ x+=+p[0]; y+=+p[1]; n++; } return n?[x/n,y/n]:null; }
+function featRow(L,o,h){                                           // one drawn record (null = nothing to draw)
+  const r={_pt:1,v:getPath(o,L.vf),name:String(getPath(o,L.titlef)||o.id||""),x:pickX(L,o),f:fvals(L,o)}; if(h) r.h=h;
+  if(L.geom==="polygon"){ const parts=polyParts(getPath(o,L.geomf)); if(!parts.length) return null;
+    r.parts=parts; r.c=posOf(getPath(o,L.posf))||ringMean(parts[0][0]); }
+  else { r.c=posOf(getPath(o,L.posf)); if(!r.c) return null; }
+  return r; }
+function pickSel(L){ return info=>{ const o=info&&info.object; if(o) selectFeature(L,o._part?o.r:o); return true; }; }
+function selectFeature(L,r){ if(!L||!r) return; SEL={key:L.key,row:r}; openDetails(L.key);
+  const dt=$("details"); if(dt) dt.scrollTop=0; setTimeout(keepSelInView,320); }
+function keepSelInView(){                                          // the map narrowed (rail) or a sheet covers its lower part
+  const r=SEL&&SEL.row; if(!r||!r.c||!deckgl) return;
+  try{ const vp=deckgl.getViewports()[0], mb=$("map").getBoundingClientRect(); let bottom=vp.height;
+    if(isPhone()&&dtlOpen()){ const st=innerHeight-$("details").offsetHeight-mb.top; if(st>80) bottom=Math.min(bottom,st); }   // the sheet's resting top (it may still be sliding in)
+    const [x,y]=vp.project(r.c), m=36; if(x>=m&&x<=vp.width-m&&y>=m&&y<=bottom-m) return;
+    const c=vp.unproject([x,vp.height/2+y-bottom/2]);
+    view={...view,longitude:c[0],latitude:c[1],transitionDuration:400}; deckgl.setProps({initialViewState:view}); scheduleTiles(); }catch(e){} }
+function clearSel(){ SEL=null; render(); const n=$("dname"); if(n) try{ n.focus({preventScroll:true}); }catch(e){} }
+function curZoom(){ try{ const v=deckgl&&deckgl.getViewports()[0]; if(v) return v.zoom; }catch(e){} return view?view.zoom:0; }
+const polyDots=L=>L.pmz!=null&&curZoom()<L.pmz;
+let PMZ_P=false;                                                   // the drawn form follows the zoom however the view moved
+function pmzCheck(){ if(PMZ_P||!active) return; const A=LAYERS.find(l=>l.key===active);
+  if(A&&A.pmz!=null&&A._dotsBuilt!=null&&A._dotsBuilt!==polyDots(A)){ PMZ_P=true; requestAnimationFrame(()=>{ PMZ_P=false; render(); }); } }
+function polyData(L,rows){ const C=L._pc||(L._pc={}); if(C.src===rows) return C.parts;
+  const parts=[]; for(const r of rows) for(const p of (r.parts||[])) parts.push({_part:1,p,r}); C.src=rows; C.parts=parts; return parts; }
+function polyLayer(L,rows,id){                                     // a polygon layer's records (dots below polygon_min_zoom)
+  L._dotsBuilt=polyDots(L);
+  if(L._dotsBuilt) return new deck.ScatterplotLayer({id:id+"-dots",data:rows,pickable:true,getPosition:r=>r.c,
+    getFillColor:r=>[...ptColor(L,r.v),235],radiusUnits:"pixels",getRadius:4,radiusMinPixels:3,stroked:true,
+    getLineColor:[255,255,255,210],lineWidthUnits:"pixels",getLineWidth:1,opacity:Math.min(1,layerAlpha+0.3),
+    onClick:pickSel(L),updateTriggers:{getFillColor:[active]}});
+  return new deck.PolygonLayer({id,data:polyData(L,rows),pickable:true,filled:true,stroked:true,getPolygon:d=>d.p,
+    getFillColor:d=>[...ptColor(L,d.r.v),Math.round(255*layerAlpha)],
+    getLineColor:d=>[...ptColor(L,d.r.v).map(c=>Math.round(c*0.55)),235],lineWidthUnits:"pixels",getLineWidth:1,lineWidthMinPixels:1,
+    autoHighlight:true,highlightColor:[255,255,255,80],onClick:pickSel(L),
+    updateTriggers:{getFillColor:[active,layerAlpha],getLineColor:[active]}}); }
+function selLayer(){                                               // the selected record, outlined on the map
+  if(!SEL||SEL.key!==active) return null; const L=LAYERS.find(l=>l.key===active), r=SEL.row; if(!L||!r) return null;
+  if(r.parts&&!polyDots(L)) return new deck.PolygonLayer({id:"sel-hi",data:r.parts.map(p=>({p})),getPolygon:d=>d.p,
+    filled:true,stroked:true,getFillColor:[250,204,21,50],getLineColor:[250,204,21,255],lineWidthUnits:"pixels",getLineWidth:3,pickable:false});
+  return new deck.ScatterplotLayer({id:"sel-hi",data:[r],getPosition:d=>d.c,radiusUnits:"pixels",getRadius:11,filled:false,
+    stroked:true,getLineColor:[250,204,21,255],lineWidthUnits:"pixels",getLineWidth:3,pickable:false}); }
+function drawSelected(){                                           // right rail → Layer details → Selected (top)
+  const el=$("selpanel"); if(!el) return;
+  if(SEL&&SEL.key!==active) SEL=null;                              // a selection belongs to the layer on the map
+  const L=SEL&&LAYERS.find(l=>l.key===SEL.key);
+  if(!L||explainKey!==SEL.key){ if(!el.hidden||el._h){ el.hidden=true; el.innerHTML=""; el._h=""; } return; }
+  const r=SEL.row, x=r.x||{}, col=ptColor(L,r.v);
+  const rows=(L.dispf||[]).map(f=>[flabel(f),fshow(L,f,x[f.field])]).filter(z=>z[1]);
+  const h=`<div class="selhead"><p class="rail-h">Selected</p><button type="button" class="selx" id="selx" aria-label="Clear the selection" title="Clear the selection">✕</button></div>`
+    +`<div class="seltitle"><i class="dotc" style="background:rgb(${col.join(",")})"></i><b>${esc(r.name||"(no title)")}</b></div>`
+    +`<div class="selcat">${esc(ptLabel(L,r.v))}</div>`
+    +(rows.length?`<dl class="seldl">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`
+                 :`<p class="fnote">This layer declares no further fields to show.</p>`);
+  if(el._h!==h){ el._h=h; el.innerHTML=h; } el.hidden=false; }
 async function ensureLayer(L){                                 // fetch a choropleth layer's data ON DEMAND (cached)
   if(!L) return undefined;
   if(DATA.data[L.key]) return DATA.data[L.key];
@@ -944,9 +1059,9 @@ async function ensureLayer(L){                                 // fetch a chorop
 async function _loadLayer(L){
   L._loading=true;
   LAYER_STAT[L.key]={loading:true,loaded:0,fetched:0,complete:false,err:false,capped:false,unit:"cells"}; ovProgress(L.key);
-  if(L.geom==="point"&&L.tile){ const pd=await initTiled(L); L._loading=false; ovProgress(L.key); updateHeader(); return pd; }   // 0.4.15
-  if(L.geom==="point"){ const pd=await loadPoints(L); DATA.data[L.key]=pd;   // t14: point layer — no cells, no scale
-    Object.assign(LAYER_STAT[L.key],{loading:false,loaded:pd.rows.length,fetched:pd.rows.length,complete:true,unit:"points"});
+  if(perRec(L)&&L.tile){ const pd=await initTiled(L); L._loading=false; ovProgress(L.key); updateHeader(); return pd; }   // 0.4.15
+  if(perRec(L)){ const pd=await loadPoints(L); DATA.data[L.key]=pd;   // t14: point layer — no cells, no scale (0.4.18: or polygons)
+    Object.assign(LAYER_STAT[L.key],{loading:false,loaded:pd.rows.length,fetched:pd.rows.length,complete:true,unit:pd.poly?"shapes":"points"});
     L._loading=false; ovProgress(L.key); updateHeader(); return pd; }
   const SRC=L.src||L.key;                                       // tour 13: the record type behind this layer
   const rows = (L.key==="geo.osm_feature") ? await q(L.key)
@@ -1129,7 +1244,10 @@ async function load(){
                   interp:d.interpretation||d.description||"", alts:(Array.isArray(d.fields)?d.fields:[]).filter(f=>f&&f.field), vf0:d.value_field, geom:d.geometry||"cell", posf:d.position_field||"location", cats:Array.isArray(d.categories)?d.categories:[], join:d.join||null, titlef:d.title_field||"name", flt:d.filters||null,
                   lid:d.layer_id||null, tile:(d.tile&&d.tile.field)?d.tile:null, ovl:d.overview_layer||null,   // 0.4.15
                   dispf:(Array.isArray(d.display_fields)?d.display_fields:[]).filter(f=>f&&f.field), bd:d.breakdown||null,
-                  ff:normFF(d.filter_fields)}); }   // 0.4.17: viewer-chosen filters (viz.layer 0.4.1; absent = none)
+                  ff:normFF(d.filter_fields),   // 0.4.17: viewer-chosen filters (viz.layer 0.4.1; absent = none)
+                  geomf:(typeof d.geometry_field==="string"&&d.geometry_field)||"geometry",   // 0.4.18 (viz.layer 0.4.2): polygon outline field
+                  hovf:Array.isArray(d.hover_fields)?d.hover_fields.filter(f=>typeof f==="string"&&f):null,   // 0.4.18: hover fields (else derived)
+                  pmz:(typeof d.polygon_min_zoom==="number"&&isFinite(d.polygon_min_zoom))?d.polygon_min_zoom:null}); }   // 0.4.18: dots below it
     linkSpecs(specs);   // t14: point-layer fields   // tree taxonomy + "how to read it" — REGISTRY-driven
     return specs; };
   const probe=async()=>{ const pr={}; await Promise.all(schemas.map(async s=>{ pr[s]=await has(s); })); return pr; };
@@ -1207,8 +1325,9 @@ function dataLayer(){
       getColor:[56,189,248,200],getPath:p=>p.path,capRounded:true,jointRounded:true,pickable:true});
   }
   if(d.type==="point"&&d.tiled) return tiledLayers(L,d);           // 0.4.15: overview cells / visible tiles
+  if(d.type==="point"&&d.poly) return polyLayer(L,ptRows(L,d),"polys-"+L.key);   // 0.4.18: whole-loaded polygon layer
   if(d.type==="point"){                                            // t14: categorical point layer
-    return new deck.ScatterplotLayer({id:"points-"+L.key,data:ptRows(L,d),pickable:true,getPosition:r=>r.c,
+    return new deck.ScatterplotLayer({id:"points-"+L.key,data:ptRows(L,d),pickable:true,getPosition:r=>r.c,onClick:pickSel(L),
       getFillColor:r=>[...ptColor(L,r.v),240],radiusUnits:"pixels",getRadius:drillCell?9:7,radiusMinPixels:5,
       stroked:true,getLineColor:[255,255,255,235],lineWidthUnits:"pixels",getLineWidth:1.6,updateTriggers:{getFillColor:[active]}}); }
   return cellsLayer(L,d);
@@ -1520,7 +1639,7 @@ function render(){
   updateHeader();
   const layers = (showPlan && PLAN)
     ? [basemapLayer(), ...planLayers(), highlightLayer(), askLayer(), askHoverLayer()]      // greenfield plan view (footprints + zoning + massing)
-    : [basemapLayer(), dataLayer(), ...lakeLayers(), ...overlayLayers(), footprintsLayer(), flyFocusLayer(), highlightLayer(), areaHiLayer(), askLayer(), askHoverLayer()];
+    : [basemapLayer(), dataLayer(), ...lakeLayers(), ...overlayLayers(), footprintsLayer(), flyFocusLayer(), selLayer(), highlightLayer(), areaHiLayer(), askLayer(), askHoverLayer()];
   deckgl.setProps({layers:layers.filter(Boolean)});
   drawPlanCard();
   // legend
@@ -1554,7 +1673,7 @@ function render(){
   if(TOP5_WANT){ const nl=LAYERS.find(l=>l.key===active), nd=nl&&DATA.data[nl.key];   // tour 13: follow the layer on screen
     if(nl&&nd&&nd.type==="hex"){ if(TOP5_KEY!==active) showTop5(nl,TOP5_WANT); } else if(TOP5_KEY) hideTop5(true); }
   else if(TOP5_KEY&&TOP5_KEY!==active) hideTop5();                // the card belongs to the layer it was made for
-  drawMini(); drawDetailsHead(); drawFilters();                     // 0.4.16 · 0.4.17 the Filter section
+  drawMini(); drawDetailsHead(); drawSelected(); drawFilters();     // 0.4.16 · 0.4.18 Selected · 0.4.17 the Filter section
 }
 // colour choice per layer — only the presets that keep the layer's meaning (neutral / worse / better); per browser
 function layerLabel(L){ const f=(L&&L.alts||[]).find(x=>x.field===L.vf);   // tour 12b: name the field on screen
@@ -1806,7 +1925,7 @@ function tip(info){
   const t=$("tip");
   if(!info||!info.object){ t.style.opacity=0; return; }
   const L=LAYERS.find(l=>l.key===active);
-  const o=info.object;
+  const o=info.object._part?info.object.r:info.object;              // 0.4.18: a polygon part → its record
   const label = o._pt ? ptTip(L,o) : o._fac ? `<b>${esc(o._fac.name||"")}</b> · <span style="color:${rgbCss(fcol(o._fac.cat))}">${esc(FAC_LABEL[o._fac.cat]||o._fac.cat)}</span> · <span style="color:var(--muted)">building${o.area_m2?" "+Math.round(o.area_m2).toLocaleString("en-IN")+" m²":""}</span>`
               : o._iss ? `<b style="color:${rgbcss(icol(o.cat))}">${esc(icatLabel(o.cat))}</b>${o.sev?` · <span style="color:var(--muted)">${esc(o.sev)}</span>`:""}<br><span style="color:var(--muted)">${esc((o.title||"").slice(0,80))}</span>${o.place?`<br><span style="color:var(--muted)">📍 ${esc(o.place)}</span>`:""}`
               : o._tr ? `<b>${esc(o.name||o.kind)}</b> · <span style="color:var(--muted)">${esc(o.kind)}</span>`
@@ -2012,9 +2131,9 @@ function linkSpecs(specs){                                         // overview +
   const byLid={}; specs.forEach(s=>{ if(s.lid) byLid[s.lid]=s; });
   const keep=(S,fs)=>{ if(!S) return; S.keep=[...new Set((S.keep||[]).concat(fs.filter(Boolean)))]; };
   for(const s of specs){
-    if(s.tile&&s.ovl&&byLid[s.ovl]&&byLid[s.ovl].geom!=="point"){ s._ov=byLid[s.ovl];
+    if(s.tile&&s.ovl&&byLid[s.ovl]&&!perRec(byLid[s.ovl])){ s._ov=byLid[s.ovl];
       keep(s._ov,Object.values(s.tile.overview_counts||{}).concat(["observed_at"])); }
-    const cl=s.geom==="point"?s._ov:s;
+    const cl=perRec(s)?s._ov:s;
     if(s.bd&&Array.isArray(s.bd.levels)) keep(cl,s.bd.levels.map(l=>l.cell_field));
   }
 }
@@ -2022,15 +2141,15 @@ function ovOf(L){ return (L&&L._ov)||null; }
 function minZoom(L){ const z=+((L&&L.tile&&L.tile.min_zoom)); return z>0?z:15; }
 function tilesOn(L){ return !!(L&&L.tile&&view&&view.zoom>=minZoom(L)); }
 async function initTiled(L){
-  const d={type:"point",tiled:true,rows:[],tiles:new Map(),inflight:new Set(),capped:new Set(),failed:new Map(),err:0,vis:[],more:0};
+  const d={type:"point",tiled:true,poly:L.geom==="polygon",rows:[],tiles:new Map(),inflight:new Set(),capped:new Set(),failed:new Map(),err:0,vis:[],more:0};
   DATA.data[L.key]=d;
-  Object.assign(LAYER_STAT[L.key],{loading:false,loaded:0,fetched:0,complete:true,unit:"points"});
+  Object.assign(LAYER_STAT[L.key],{loading:false,loaded:0,fetched:0,complete:true,unit:d.poly?"shapes":"points"});
   const O=ovOf(L); if(O){ try{ await ensureLayer(O); }catch(e){} }
   scheduleTiles(true); return d;
 }
 function scheduleTiles(now){ if(TILE_T) clearTimeout(TILE_T); TILE_T=setTimeout(refreshTiles, now?0:250); }
 function tileFields(L){ const top=p=>String(p||"").split(".")[0];
-  return [...new Set([L.posf,L.vf,L.titlef,L.tile.field].concat((L.dispf||[]).map(f=>f.field),(L.ff||[]).map(f=>f.field)).map(top).filter(Boolean))]; }
+  return [...new Set([L.posf,L.vf,L.titlef,L.tile.field,L.geom==="polygon"?L.geomf:null].concat(keptFields(L),(L.ff||[]).map(f=>f.field)).map(top).filter(Boolean))]; }
 function visibleCells(L){
   let b=null; try{ b=deckgl.getViewports()[0].getBounds(); }catch(e){}
   if(!b||!window.h3) return {cells:[],total:0};
@@ -2070,10 +2189,7 @@ async function refreshTiles(){
         const got=(r.results||r.objects||[]).map(x=>x.object||x); if(got.length>=lim) capped=true; for(const o of got) raw.push(o); }
       if(gen!==(d.fgen||0)) return;                                 // the filters changed while this cell was read
       const pts=[];
-      for(const o of raw){ fvSeen(L,d,o); if(pred&&!pred(o)) continue; const c=posOf(getPath(o,L.posf)); if(!c) continue;
-        const dv=[]; for(const f of (L.dispf||[])){ const x=getPath(o,f.field); if(x==null||x==="") continue;
-          dv.push([f.label||String(f.field).replace(/_/g," "), typeof x==="number"?fmtFor(f.unit||"")(x):String(x)]); }
-        pts.push({_pt:1,c,v:getPath(o,L.vf),name:String(getPath(o,L.titlef)||""),dv,h,f:fvals(L,o)}); }
+      for(const o of raw){ fvSeen(L,d,o); if(pred&&!pred(o)) continue; const r=featRow(L,o,h); if(r) pts.push(r); }   // 0.4.18
       d.tiles.set(h,pts); d.failed.delete(h); if(capped) d.capped.add(h); else d.capped.delete(h);
     }catch(e){ if(gen===(d.fgen||0)){ d.err++; d.failed.set(h,Date.now()); } }
     finally{ inf.delete(h); }
@@ -2089,7 +2205,8 @@ function tiledLayers(L,d){
   if(dots){ const dd=dotsData(L); if(dd&&dd.pts.length) out.push(new deck.ScatterplotLayer({id:"dots-"+L.key,data:dd.pts,pickable:false,
     getPosition:p=>p.p,getFillColor:p=>p.c,radiusUnits:"pixels",getRadius:1.5,radiusMinPixels:1,stroked:false,
     opacity:Math.min(1,layerAlpha+0.3)})); }
-  if(on) out.push(new deck.ScatterplotLayer({id:"tiles-"+L.key,data:d.rows,pickable:true,getPosition:r=>r.c,
+  if(on&&d.poly) out.push(polyLayer(L,d.rows,"tiles-"+L.key));      // 0.4.18: tiled polygon layer
+  else if(on) out.push(new deck.ScatterplotLayer({id:"tiles-"+L.key,data:d.rows,pickable:true,getPosition:r=>r.c,onClick:pickSel(L),
     getFillColor:r=>[...ptColor(L,r.v),235],radiusUnits:"meters",getRadius:3,radiusMinPixels:1.6,radiusMaxPixels:9,
     stroked:view.zoom>=17,getLineColor:[255,255,255,220],lineWidthUnits:"pixels",getLineWidth:0.8,
     updateTriggers:{getFillColor:[active]}}));
@@ -2174,7 +2291,7 @@ function drawBreakdown(L){
 function selectArea(L,bd,li,o){
   const lv=bd.levels[li], a=getPath(o,bd.area_field), k=li+"|"+a;
   if(AREA_HI&&AREA_HI.key===k){ AREA_HI=null; $("bdpanel").dataset.k=""; render(); return; }
-  const CL=L.geom==="point"?ovOf(L):L, cd=CL&&DATA.data[CL.key];
+  const CL=perRec(L)?ovOf(L):L, cd=CL&&DATA.data[CL.key];
   const cells=(cd&&cd.rows||[]).filter(c=>c.a&&lv.cell_field&&String(c.a[lv.cell_field])===String(a));
   AREA_HI={key:k,label:String(getPath(o,bd.label_field)||a),cells:cells.map(c=>c.h3)};
   if(cells.length){ let w=1e9,s=1e9,e=-1e9,n=-1e9; for(const c of cells){ const p=c.c||[]; if(p.length<2) continue;
@@ -2271,6 +2388,7 @@ function initDetails(){
     if(dtlOpen()&&explainKey===b.dataset.dk) closeDetails(); else openDetails(b.dataset.dk,b); });
   $("togR").onclick=()=>{ if(dtlOpen()) closeDetails(); else openDetails(null,$("togR")); };
   $("dclose").onclick=closeDetails;
+  $("selpanel").addEventListener("click",e=>{ if(e.target.closest("#selx")) clearSel(); });   // 0.4.18
   const hd=$("dhandle"), sh=$("details"); let y0=null, dy=0;     // phone: tap the handle or drag the sheet down to close
   hd.addEventListener("pointerdown",e=>{ y0=e.clientY; dy=0; try{ hd.setPointerCapture(e.pointerId); }catch(x){} });
   hd.addEventListener("pointermove",e=>{ if(y0==null) return; dy=Math.max(0,e.clientY-y0); sh.style.transform=dy?`translateY(${dy}px)`:""; });
@@ -2866,7 +2984,7 @@ function drawLayers(){
         if(!sopen) continue; }
       for(const it of items){
         if(it.t==="layer"){ const L=it.L, d=DATA.data[L.key], n=d?d.rows.length:0, on=L.key===active, pin=explainKey===L.key;
-          const meta = d?(d.tiled?(tilesOn(L)?`${n.toLocaleString("en-IN")} in view`:`zoom in to see each`):`${n} ${d.type==="path"?"segments":d.type==="point"?"points":"cells"}`):"";   // 0.4.15
+          const meta = d?(d.tiled?(tilesOn(L)?`${n.toLocaleString("en-IN")} in view`:`zoom in to see each`):`${n} ${d.type==="path"?"segments":d.type==="point"?(d.poly?"shapes":"points"):"cells"}`):"";   // 0.4.15
           html+=`<button class="layer-btn ${on?"on":""} ${pin?"pin":""}" data-k="${L.key}">
             <span class="swatch" style="background:${rampCSS(layerRamp(L)).replace('90deg','135deg')}"></span>
             <span class="lb"><b>${esc(L.label)}</b>${meta?`<span>${meta}</span>`:""}</span></button>`;
@@ -2996,6 +3114,7 @@ function fitView(bbox){
       if(active==="water.lake_cell"&&((z0>=13)!==(viewState.zoom>=13))) render();
       scheduleTiles(); },                                          // 0.4.15: a tiled layer reads the cells now in view
     onHover:info=>tip(info),
+    onAfterRender:pmzCheck,                                        // 0.4.18: outlines ⇄ dots when the zoom crosses polygon_min_zoom
     getCursor:({isDragging})=>isDragging?"grabbing":"grab",
     layers:[]
   });
