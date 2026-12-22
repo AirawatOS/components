@@ -1,3 +1,4 @@
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visualize</title>
 <link rel="stylesheet" href="./vendor/maplibre-gl.css" onerror="this.remove()">
 <style>
@@ -271,6 +272,42 @@
   .scrubber .tlab{flex:none;text-align:right;min-width:104px}
   .scrubber .tlab b{display:block;font-size:12.5px;color:var(--ink);font-variant-numeric:tabular-nums}
   .scrubber .tlab span{font-size:10.5px;color:var(--dim)}
+  /* 0.4.15 — area breakdown (ranked areas from a governed area measure) + tiled-layer legend footer */
+  .bdpanel[hidden]{display:none}
+  .bdtabs{display:flex;gap:4px;margin-bottom:6px}
+  .bdtabs button{flex:1;border:1px solid var(--edge2);background:var(--panel2);color:var(--muted);border-radius:7px;font-size:12px;padding:5px 6px;cursor:pointer}
+  .bdtabs button.on{color:var(--accent);border-color:var(--accent)}
+  .bdsel{width:100%;margin-bottom:6px;background:var(--panel2);color:var(--ink);border:1px solid var(--edge2);border-radius:7px;font-size:12px;padding:4px 6px}
+  .bdtot{font-size:12px;color:var(--muted);margin-bottom:6px}.bdtot b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .bdlist{display:flex;flex-direction:column;gap:2px}
+  .bdrow{position:relative;display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:1px solid transparent;
+    background:transparent;color:var(--ink);font-size:12px;padding:4px 6px;border-radius:6px;cursor:pointer;overflow:hidden}
+  .bdrow i{position:absolute;left:0;bottom:0;height:3px;background:var(--accent);opacity:.55;border-radius:2px}
+  .bdrow:hover,.bdrow.on{border-color:var(--edge2);background:var(--panel2)}.bdrow.on{border-color:#facc15}
+  .bdrow .bdl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bdrow .bdv{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+  .bdmore,.tzoom{margin-top:6px;border:1px solid var(--edge2);background:var(--panel2);color:var(--muted);border-radius:7px;font-size:12px;padding:5px 9px;cursor:pointer}
+  .tfoot{margin-top:6px;color:var(--dim);font-size:11px;line-height:1.5}
+  .dotc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+  /* phone (≤640 px): the layer rail becomes a sheet over the map; targets ≥40 px; inputs 16 px (no zoom-on-focus) */
+  @media (max-width:640px){
+    .grid{grid-template-columns:0 1fr 0 !important;position:relative}
+    .grid .map-wrap{grid-column:2;grid-row:1}.grid .trust{grid-column:3;grid-row:1}
+    header{flex-wrap:nowrap!important;padding:8px 10px 8px 56px;gap:10px;align-items:center}
+    header .brand span,header .sub,#tourrestart{display:none!important}
+    header .brand b{font-size:14px} header h1{font-size:15px;flex:1 1 auto}
+    header .tourbtn{min-height:40px}
+    .grid:not(.lc0) .railtog.l{left:calc(min(88vw,340px) + 6px);z-index:31}
+    .grid aside{position:absolute;left:0;top:0;bottom:0;width:min(88vw,340px);z-index:30;background:var(--panel);
+      box-shadow:8px 0 30px #0008;overflow:auto}
+    .grid.lc0 aside{width:0}
+    .railtog{width:40px;height:40px}
+    .bdtabs button,.bdrow,.bdmore,.tzoom,.layer-btn{min-height:40px}
+    .bdsel,#psq{font-size:16px;min-height:40px}
+    .cellpanel{left:8px!important;right:8px!important;width:auto!important;max-height:45vh;overflow:auto}
+    .top5{left:8px;right:8px;width:auto}
+    #opacctl{display:none!important}
+    .bmctl{transform:scale(.9);transform-origin:bottom right}
+  }
 </style>
 
 <header>
@@ -296,6 +333,7 @@
         <div class="rampsel" id="rampsel"></div>
         <div id="legmeta" style="margin-top:7px;color:var(--muted);font-size:11px;line-height:1.5"></div>
       </div>
+      <div class="bdpanel" id="bdpanel" hidden></div>
       <div class="explain" id="explain"></div>
     </div>
   </aside>
@@ -397,7 +435,8 @@ function rampColor(stops,t){       // interpolate a multi-stop ramp at t∈[0,1]
 }
 const rampCSS=stops=>`linear-gradient(90deg,${stops.map((c,i)=>`rgb(${c[0]},${c[1]},${c[2]}) ${Math.round(i/(stops.length-1)*100)}%`).join(",")})`;
 const dget=(o,path)=>String(path||"value").split(".").reduce((v,k)=>(v==null?v:v[k]),o);
-const fmtFor=u=> u==="%"?(v=>Math.round(v*100)+"%"): u==="°C"?(v=>v.toFixed(1)+"°"): u==="m"?(v=>Math.round(v)+" m")
+const CUR=/^[₹$€£]$/;                                                   // 0.4.15: a currency unit prefixes (Indian grouping for ₹); "pct" = a value already in percent
+const fmtFor=u=> CUR.test(u||"")?(v=>u+Math.round(v).toLocaleString(u==="₹"?"en-IN":undefined)): u==="pct"?(v=>(Math.round(v*10)/10)+"%"): u==="%"?(v=>Math.round(v*100)+"%"): u==="°C"?(v=>v.toFixed(1)+"°"): u==="m"?(v=>Math.round(v)+" m")
               : (v=>(Math.abs(v)>=100 ? Math.round(v).toLocaleString() : String(Math.round(v*100)/100))+(u?(" "+u):""));   // whole numbers at ≥100 (no "197759.0")
 let APPID="city-scan";
 
@@ -466,8 +505,9 @@ async function qLatest(schema,vf,statusKey){
   if(statusKey&&LAYER_STAT[statusKey]) Object.assign(LAYER_STAT[statusKey],{fetched:rows.length,loaded:rows.length,complete:true});
   return rows;
 }
-async function qf(schema,filter){                              // server-side filtered query (e.g. one cell's footprints)
-  try{ const d=await bridge("/bridge/query",{app_id:APPID,schema,filter,limit:20000});
+const BLD_FIELDS=["geometry","height_m","area_m2","h3_id","method"];   // 0.4.15: what a footprint draws — never prov (may hold names)
+async function qf(schema,filter,fields){                       // server-side filtered query (e.g. one cell's footprints)
+  try{ const d=await bridge("/bridge/query",Object.assign({app_id:APPID,schema,filter,limit:20000},fields?{fields}:{}));
        return (d.results||d.objects||d||[]).map(x=>x.object||x); }catch(e){ return []; }
 }
 // PAGE-BY-PAGE load of a big vector layer (e.g. tens of thousands of road features in a metro): the kernel now
@@ -648,7 +688,9 @@ function parseCells(rows,L){                                    // rows → H3 h
     const db={type:"hex",rows:cells, lo:0, hi:hi||1, thi:hi||1}; tclip(db,cells.flatMap(c=>c.series.map(x=>x[vf]))); return db;
   }
   // ---- single frame (non-temporal) -------------------------------------------------------------
-  const cells=rows.map(o=>{ const g=geom(o); return {h3:g.h3,c:g.c,b:g.b,name:g.name||(o.ward_name?o.ward_name+" (ward "+o.ward_no+")":undefined),v:dget(o,vf)}; })
+  const keep=L.keep||[];                                         // 0.4.15: fields a tiled layer / breakdown reads per cell
+  const cells=rows.map(o=>{ const g=geom(o); const c={h3:g.h3,c:g.c,b:g.b,name:g.name||(o.ward_name?o.ward_name+" (ward "+o.ward_no+")":undefined),v:dget(o,vf)};
+      if(keep.length){ c.a={}; for(const f of keep) c.a[f]=dget(o,f); } return c; })
     .filter(c=>c.h3&&typeof c.v==="number"&&inB(c.c));
   return {type:"hex",rows:cells, lo:cells.length?Math.min(...cells.map(c=>c.v)):0, hi:cells.length?Math.max(...cells.map(c=>c.v)):1};
 }
@@ -709,7 +751,8 @@ function robustScale(dd,L){
 }
 // the fields a cell layer actually draws (its cell, time frames and value) — provenance is sampled separately
 function cellFields(L){ const top=String(L.vf||"").split(".")[0];
-  return ["cell_ref","space","observed_at","series","h3_id","lake_ref","lake","ward_name","ward_no"].concat(top?[top]:[]); }   // lake_ref: the trend chart counts lakes
+  return ["cell_ref","space","observed_at","series","h3_id","lake_ref","lake","ward_name","ward_no"].concat(top?[top]:[])
+    .concat((L.keep||[]).map(f=>String(f).split(".")[0])); }   // lake_ref: the trend chart counts lakes
 // HOURLY FRAMES (air.quality): the schema keeps every hour since the pipeline started (staging: 290k records), and the
 // latest-per-cell reduce pages ALL of them — past the front proxy's 60 s. Instead find the most recent hours that have
 // data (one count per hour, ~2 s, 6 at a time), fetch the newest hour (an equality filter, ~5 s for 11k cells) and
@@ -786,6 +829,7 @@ function ptTip(L,o){ const col=ptColor(L,o.v);
     if(x!=null&&x!=="") h+=`<br><span style="color:var(--muted)">${esc(String(f).replace(/_/g," "))}: ${esc(x)}</span>`; }
   if(o.jn>1) h+=`<br><span style="color:var(--muted)">worst of ${o.jn} records in the latest period</span>`;
   if(L.join&&!o.j) h+=`<br><span style="color:var(--muted)">no ${esc(String(L.join.schema).split(".").pop().replace(/_/g," "))} yet</span>`;
+  for(const f of (o.dv||[])) h+=`<br><span style="color:var(--muted)">${esc(f[0])}: </span>${esc(f[1])}`;   // 0.4.15: declared fields only
   return h; }
 async function loadPoints(L){
   let rows=await qAll(L.src,50000,L.key);
@@ -819,6 +863,7 @@ async function ensureLayer(L){                                 // fetch a chorop
 async function _loadLayer(L){
   L._loading=true;
   LAYER_STAT[L.key]={loading:true,loaded:0,fetched:0,complete:false,err:false,capped:false,unit:"cells"}; ovProgress(L.key);
+  if(L.geom==="point"&&L.tile){ const pd=await initTiled(L); L._loading=false; ovProgress(L.key); updateHeader(); return pd; }   // 0.4.15
   if(L.geom==="point"){ const pd=await loadPoints(L); DATA.data[L.key]=pd;   // t14: point layer — no cells, no scale
     Object.assign(LAYER_STAT[L.key],{loading:false,loaded:pd.rows.length,fetched:pd.rows.length,complete:true,unit:"points"});
     L._loading=false; ovProgress(L.key); updateHeader(); return pd; }
@@ -1000,7 +1045,10 @@ async function load(){
       specs.push({key,src:d.source_schema,label:d.label||d.source_schema,desc:d.description||"",vf:d.value_field,
                   unit:d.unit||"",ramp:RAMPS[d.color_scale]||RAMPS.viridis,pol:polarityOf(d),fmt:fmtFor(d.unit),
                   grp:d.group||"",sub:d.subgroup||"",sol:d.solution||"",
-                  interp:d.interpretation||d.description||"", alts:(Array.isArray(d.fields)?d.fields:[]).filter(f=>f&&f.field), vf0:d.value_field, geom:d.geometry||"cell", posf:d.position_field||"location", cats:Array.isArray(d.categories)?d.categories:[], join:d.join||null, titlef:d.title_field||"name", flt:d.filters||null}); }   // t14: point-layer fields   // tree taxonomy + "how to read it" — REGISTRY-driven
+                  interp:d.interpretation||d.description||"", alts:(Array.isArray(d.fields)?d.fields:[]).filter(f=>f&&f.field), vf0:d.value_field, geom:d.geometry||"cell", posf:d.position_field||"location", cats:Array.isArray(d.categories)?d.categories:[], join:d.join||null, titlef:d.title_field||"name", flt:d.filters||null,
+                  lid:d.layer_id||null, tile:(d.tile&&d.tile.field)?d.tile:null, ovl:d.overview_layer||null,   // 0.4.15
+                  dispf:(Array.isArray(d.display_fields)?d.display_fields:[]).filter(f=>f&&f.field), bd:d.breakdown||null}); }
+    linkSpecs(specs);   // t14: point-layer fields   // tree taxonomy + "how to read it" — REGISTRY-driven
     return specs; };
   const probe=async()=>{ const pr={}; await Promise.all(schemas.map(async s=>{ pr[s]=await has(s); })); return pr; };
   const bootKey="boot|"+TENANT_KEY+"|"+(aoi.id||"");
@@ -1076,10 +1124,15 @@ function dataLayer(){
     return new deck.PathLayer({id:"roads",data:d.rows,widthUnits:"pixels",getWidth:1.6,
       getColor:[56,189,248,200],getPath:p=>p.path,capRounded:true,jointRounded:true,pickable:true});
   }
+  if(d.type==="point"&&d.tiled) return tiledLayers(L,d);           // 0.4.15: overview cells / visible tiles
   if(d.type==="point"){                                            // t14: categorical point layer
     return new deck.ScatterplotLayer({id:"points-"+L.key,data:d.rows,pickable:true,getPosition:r=>r.c,
       getFillColor:r=>[...ptColor(L,r.v),240],radiusUnits:"pixels",getRadius:drillCell?9:7,radiusMinPixels:5,
       stroked:true,getLineColor:[255,255,255,235],lineWidthUnits:"pixels",getLineWidth:1.6,updateTriggers:{getFillColor:[active]}}); }
+  return cellsLayer(L,d);
+}
+function cellsLayer(L,d,ctx){                                       // the H3 choropleth of one layer (0.4.15: also a tiled layer's overview)
+  ctx=ctx||{}; const alphaMul=ctx.alpha==null?1:ctx.alpha;
   const temporal = !!L.temporal && d.thi!=null;                    // animate over the cell's time series when scrubbing
   const frameVal = c => temporal ? ((c.series&&c.series[tIdx]&&typeof c.series[tIdx][L.sfield]==="number")?c.series[tIdx][L.sfield]:0) : c.v;
   const lo = temporal?0:d.lo, hi = temporal?d.thi:d.hi, span=(hi-lo)||1;   // temporal: fixed 0..max scale, stable across frames
@@ -1087,13 +1140,13 @@ function dataLayer(){
   const zero=c=>frameVal(c)<=0 && lo<=0;                                    // TRUE absence (only when the layer bottoms at 0)
   if(d._byH3!==d.rows){ d._idx=new Map(d.rows.map(r=>[r.h3,r])); d._byH3=d.rows; }   // h3 → row (rebuilt only when rows change)
   BAR_ELEV=h=>{ const r=d._idx.get(h); return r&&mode3d&&!drillCell ? pnorm(r)*ELEV_MAX : 0; };
-  return new deck.H3HexagonLayer({id:"cells",data:d.rows,pickable:true,filled:true,stroked:false,
+  return new deck.H3HexagonLayer({id:ctx.id||"cells",data:d.rows,pickable:ctx.pickable!==false,filled:true,stroked:false,
     extruded:mode3d&&!drillCell, elevationScale:1, material:{ambient:0.55,diffuse:0.7,shininess:24,specularColor:[40,55,70]},
     getElevation:c=> (mode3d&&!drillCell) ? pnorm(c)*ELEV_MAX : 0,   // gamma height → short towers rise, tall ease off
-    getHexagon:c=>c.h3, opacity:drillCell?0.22:(mode3d?Math.min(0.95,layerAlpha+0.28):layerAlpha),   // user-set alpha; a touch more solid in 3D so towers read
+    getHexagon:c=>c.h3, opacity:alphaMul*(drillCell?0.22:(mode3d?Math.min(0.95,layerAlpha+0.28):layerAlpha)),   // user-set alpha; a touch more solid in 3D so towers read
     getFillColor:c=> askRed(c.h3) ? [239,68,68,255] : zero(c) ? (c.grp?[0,0,0,0]:EMPTY_RGBA) : [...rampColor(layerRamp(L),pnorm(c)),255],
     onClick:info=>info&&info.object&&drillInto(info.object),        // click a cell → zoom in + show its buildings/roads/drainage
-    updateTriggers:{getElevation:[mode3d,active,!!drillCell,tIdx], getFillColor:[active,!!drillCell,tIdx,ASK_HOVER_KEY,basemap,RAMP_VER], opacity:[!!drillCell,mode3d,layerAlpha]}});
+    updateTriggers:{getElevation:[mode3d,active,!!drillCell,tIdx], getFillColor:[active,!!drillCell,tIdx,ASK_HOVER_KEY,basemap,RAMP_VER,L.vf], opacity:[!!drillCell,mode3d,layerAlpha,alphaMul]}});
 }
 // ── LAKE SHORELINES: each lake's OSM polygon as a thin outline (+ its name from zoom 13) whenever the lake layer is on,
 // so lakes read on any basemap and colour, and a dry year shows as an empty outline. Polygons fetched once.
@@ -1132,7 +1185,7 @@ function footprintsLayer(){                                       // the drilled
   if(!drillCell || !drillBuildings.length || !showBuildings) return null;   // toggle off → reveal roads/drains beneath
   return new deck.PolygonLayer({id:"footprints",data:drillBuildings,pickable:true,extruded:true,wireframe:true,
     getPolygon:b=>ringOf(b.geometry), getElevation:b=> (typeof b.height_m==="number"&&b.height_m>0)?b.height_m:NOMINAL_H,
-    getFillColor:b=>b._fac?[...fcol(b._fac.cat),245]:b.status==="tax-unregistered"?[220,53,53,238]:b.status==="tax-registered"?[70,130,180,225]:[203,213,225,230], getLineColor:[100,116,139,255], lineWidthUnits:"pixels", getLineWidth:0.5,
+    getFillColor:b=>b._fac?[...fcol(b._fac.cat),245]:[203,213,225,230], getLineColor:[100,116,139,255], lineWidthUnits:"pixels", getLineWidth:0.5,
     material:{ambient:0.6,diffuse:0.65,shininess:32,specularColor:[60,70,85]},
     updateTriggers:{getPolygon:[drillCell&&drillCell.h3,BLD_VER], getFillColor:[BLD_VER]}});
 }
@@ -1142,9 +1195,9 @@ function flyFocusLayer(){ if(!FLY_FOCUS) return null;                 // the fly
     filled:false,stroked:true,getLineColor:d=>[...fcol(d.cat),255],lineWidthMinPixels:3}); }
 async function loadFootprints(cell){                              // pull ONLY this cell's footprints (server-side h3 filter)
   footLoading=true; cellPanel();
-  const rows=await qf("geo.building",{h3_id:cell.h3});
+  const rows=await qf("geo.building",{h3_id:cell.h3},BLD_FIELDS);
   if(!drillCell || drillCell.h3!==cell.h3 || drillCell.cells) return;   // drilled elsewhere / exited / a ward close-up loads its own
-  drillBuildings=rows.map(o=>({geometry:o.geometry,height_m:o.height_m,area_m2:o.area_m2,status:o.method,prov:o.prov})).filter(b=>ringOf(b.geometry));
+  drillBuildings=rows.map(o=>({geometry:o.geometry,height_m:o.height_m,area_m2:o.area_m2})).filter(b=>ringOf(b.geometry));
   footLoading=false; cellPanel(); render();
 }
 function drillInto(cell){                                          // zoom into a cell + reveal its native features
@@ -1217,6 +1270,7 @@ function cellPanel(){
     <div class="kv"><span>💧 drainage in cell</span><b>${waterIn}</b></div>
     <div class="kv"><span>🏥 facilities in cell</span><b>${(DATA.facilities||[]).filter(f=>f.h3===drillCell.h3).length}</b></div>`;
   $("cpx").onclick=exitDrill; $("cpmin").onclick=toggleCollapse;
+  cellPanelTiles(p);                                               // 0.4.15
   const bt=$("cpbld"); if(bt) bt.onclick=()=>{ showBuildings=!showBuildings; cellPanel(); render(); };
 }
 function overlayLayers(){
@@ -1384,11 +1438,14 @@ function render(){
   updateHeader();
   const layers = (showPlan && PLAN)
     ? [basemapLayer(), ...planLayers(), highlightLayer(), askLayer(), askHoverLayer()]      // greenfield plan view (footprints + zoning + massing)
-    : [basemapLayer(), dataLayer(), ...lakeLayers(), ...overlayLayers(), footprintsLayer(), flyFocusLayer(), highlightLayer(), askLayer(), askHoverLayer()];
+    : [basemapLayer(), dataLayer(), ...lakeLayers(), ...overlayLayers(), footprintsLayer(), flyFocusLayer(), highlightLayer(), areaHiLayer(), askLayer(), askHoverLayer()];
   deckgl.setProps({layers:layers.filter(Boolean)});
   drawPlanCard();
   // legend
-  const L=LAYERS.find(l=>l.key===active), d=L&&DATA.data[L.key];
+  let L=LAYERS.find(l=>l.key===active), d=L&&DATA.data[L.key];
+  const TL=(L&&d&&d.tiled)?L:null;                                 // 0.4.15: a tiled point layer — its overview's ramp below min zoom
+  if(TL){ scheduleTiles(); const O=ovOf(TL), od=O&&DATA.data[O.key]; if(O&&od&&od.type==="hex"&&!tilesOn(TL)){ L=O; d=od; } }
+  drawBreakdown(TL||L);
   if(L&&d&&d.type==="hex"){ $("legend").hidden=false;
     $("legbar").style.background=rampCSS(layerRamp(L));
     drawRampSel(L); drawAltSel(L);
@@ -1403,13 +1460,14 @@ function render(){
         lm.innerHTML=parts.join(' · ')+(m.n?(' · '+m.n+' cells'):''); }
       else lm.innerHTML=''; }
   } else $("legend").hidden=true;
+  if(TL){ L=TL; d=DATA.data[TL.key]; }
   { let lc=document.getElementById("legcat"); const isPt=!!(L&&d&&d.type==="point");      // t14: categorical legend
     if(isPt){ if(!lc){ lc=document.createElement("div"); lc.id="legcat"; lc.className="legend"; const lg=$("legend"); lg.parentNode.insertBefore(lc,lg); }
-      const cnt={}; d.rows.forEach(r=>{ const k=r.v==null?"":String(r.v); cnt[k]=(cnt[k]||0)+1; });
+      const cnt=d.tiled?tiledCounts(L,d):{}; if(!d.tiled) d.rows.forEach(r=>{ const k=r.v==null?"":String(r.v); cnt[k]=(cnt[k]||0)+1; });
       const keys=(L.cats||[]).map(c=>c.value); Object.keys(cnt).forEach(k=>{ if(!keys.includes(k)) keys.push(k); });
-      lc.innerHTML=`<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${d.rows.length} on the map</div>`+
+      lc.innerHTML=(d.tiled?tiledHead(L,d):`<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${d.rows.length} on the map</div>`)+
         keys.filter(k=>cnt[k]).map(k=>{ const v=k===""?null:k, c=ptColor(L,v);
-          return `<div style="display:flex;align-items:center;gap:7px;margin:3px 0;font-size:12px"><span style="width:11px;height:11px;border-radius:50%;background:rgb(${c.join(",")});box-shadow:0 0 0 1.5px #fff;flex:none"></span><span style="flex:1">${esc(ptLabel(L,v))}</span><b>${cnt[k]}</b></div>`; }).join("");
+          return `<div style="display:flex;align-items:center;gap:7px;margin:3px 0;font-size:12px"><span style="width:11px;height:11px;border-radius:50%;background:rgb(${c.join(",")});box-shadow:0 0 0 1.5px #fff;flex:none"></span><span style="flex:1">${esc(ptLabel(L,v))}</span><b>${Number(cnt[k]).toLocaleString("en-IN")}</b></div>`; }).join("")+(d.tiled?tiledFoot(L,d):"");
       lc.hidden=false; } else if(lc) lc.hidden=true; }
   document.querySelectorAll(".layer-btn").forEach(b=>b.classList.toggle("on",b.dataset.k===active));
   updateScrubber();
@@ -1428,6 +1486,7 @@ function drawAltSel(L){                                        // tour 12: switc
   $("altselv").onchange=e=>{ setLayerField(L,e.target.value); };
 }
 async function setLayerField(L,f){ if(!L||!f||L.vf===f) return; L.vf=f; delete DATA.data[L.key];
+  { const a=(L.alts||[]).find(x=>x.field===f); L.fmt=fmtFor(a&&a.unit!=null?a.unit:L.unit); }   // 0.4.15: per-field unit
   await ensureLayer(L); render(); if(typeof drawLayers==="function") drawLayers(); if(drillCell) cellPanel(); }
 function drawRampSel(L){
   const el=$("rampsel"); if(!el) return;
@@ -1668,7 +1727,7 @@ function tip(info){
   const L=LAYERS.find(l=>l.key===active);
   const o=info.object;
   const label = o._pt ? ptTip(L,o) : o._fac ? `<b>${esc(o._fac.name||"")}</b> · <span style="color:${rgbCss(fcol(o._fac.cat))}">${esc(FAC_LABEL[o._fac.cat]||o._fac.cat)}</span> · <span style="color:var(--muted)">building${o.area_m2?" "+Math.round(o.area_m2).toLocaleString("en-IN")+" m²":""}</span>`
-              : (o.prov&&o.status) ? ('<b style=\'color:'+(o.status==="tax-unregistered"?"#ff6b6b":"#6ab0e0")+'\'>'+(o.status==="tax-unregistered"?"UNREGISTERED property":"Registered property")+'</b>'+'<br>Owner: '+(o.prov.owner||'\u2014')+'<br>Survey UID: '+(o.prov.uid||'\u2014')+'<br>Tax record: '+(o.status==="tax-registered"?("Property #"+(o.prov.property_id||o.prov.uid)):"NOT ON TAX REGISTER")+'<br>Ward: '+(o.prov.ward||'\u2014')+'<br>Mobile: '+(o.prov.mobile||'\u2014')+'<br>Use: '+(o.prov.land_use||'\u2014')+'<br>Confidence: '+(o.prov.confidence==null?'\u2014':o.prov.confidence)) : o._iss ? `<b style="color:${rgbcss(icol(o.cat))}">${esc(icatLabel(o.cat))}</b>${o.sev?` · <span style="color:var(--muted)">${esc(o.sev)}</span>`:""}<br><span style="color:var(--muted)">${esc((o.title||"").slice(0,80))}</span>${o.place?`<br><span style="color:var(--muted)">📍 ${esc(o.place)}</span>`:""}`
+              : o._iss ? `<b style="color:${rgbcss(icol(o.cat))}">${esc(icatLabel(o.cat))}</b>${o.sev?` · <span style="color:var(--muted)">${esc(o.sev)}</span>`:""}<br><span style="color:var(--muted)">${esc((o.title||"").slice(0,80))}</span>${o.place?`<br><span style="color:var(--muted)">📍 ${esc(o.place)}</span>`:""}`
               : o._tr ? `<b>${esc(o.name||o.kind)}</b> · <span style="color:var(--muted)">${esc(o.kind)}</span>`
               : o.pm!==undefined ? `<b>PM2.5 ${Math.round(o.pm)} µg/m³</b> · <span style="color:var(--muted)">${esc((o.name||"sensor")).slice(0,44)}</span>`
               : o.cat!==undefined ? `<b>${esc(o.name||String(o.sub||o.cat).replace(/_/g," "))}</b> · <span style="color:${rgbCss(fcol(o.cat))}">${esc(FAC_LABEL[o.cat]||o.cat)}</span> · <span style="color:var(--muted)">${esc(String(o.sub||"").replace(/_/g," "))}</span>`
@@ -1679,6 +1738,182 @@ function tip(info){
                   const nm=o.grp&&o.name?`<br><b>${esc(o.name)}</b>`:(o.name?` · <span style="color:var(--muted)">${esc(o.name)}</span>`:"");
                   return `<b>${esc(L?L.fmt(fv):fv)}</b>${o.grp?` <span style="color:var(--muted)">water in ${esc(fmtT((L.times||[])[tIdx]))}</span>`:""}${nm} · <span style="color:var(--muted)">${esc(cellWhere(o))}</span>${lakeLine(o)}`; })();
   t.innerHTML=label; t.style.left=info.x+"px"; t.style.top=info.y+"px"; t.style.opacity=1;
+}
+// ── 0.4.15 TILED POINT LAYERS + AREA BREAKDOWN (viz.layer 0.4.0) ─────────────────────────────────────────────────
+// A point layer that names a `tile` ({field, res, min_zoom, limit, max_tiles, overview_counts}) is never loaded whole.
+// Below min_zoom the map draws its `overview_layer` (an H3 cell layer, by layer_id) and the legend totals come from
+// the cells' declared count fields. From min_zoom up it reads ONLY the H3 cells in view — one equality read per
+// cell on `tile.field` (an indexed field), `limit` records each, at most `max_tiles` cells, declared fields only —
+// caches them, and draws the records coloured by their category. A `breakdown` ({schema, levels, metrics, ...}) adds
+// a ranked list of areas from an area measure; clicking an area outlines the overview cells carrying that area.
+// Nothing here knows a use case: every name, field and colour comes from the descriptors.
+let AREA_HI=null;                                                  // {cells:[h3], label} — outlined on the map
+const BD={};                                                       // breakdown data, per layer key + level
+let TILE_T=null, TILE_SIG="";
+function linkSpecs(specs){                                         // overview + breakdown links between descriptors
+  const byLid={}; specs.forEach(s=>{ if(s.lid) byLid[s.lid]=s; });
+  const keep=(S,fs)=>{ if(!S) return; S.keep=[...new Set((S.keep||[]).concat(fs.filter(Boolean)))]; };
+  for(const s of specs){
+    if(s.tile&&s.ovl&&byLid[s.ovl]&&byLid[s.ovl].geom!=="point"){ s._ov=byLid[s.ovl];
+      keep(s._ov,Object.values(s.tile.overview_counts||{}).concat(["observed_at"])); }
+    const cl=s.geom==="point"?s._ov:s;
+    if(s.bd&&Array.isArray(s.bd.levels)) keep(cl,s.bd.levels.map(l=>l.cell_field));
+  }
+}
+function ovOf(L){ return (L&&L._ov)||null; }
+function minZoom(L){ const z=+((L&&L.tile&&L.tile.min_zoom)); return z>0?z:15; }
+function tilesOn(L){ return !!(L&&L.tile&&view&&view.zoom>=minZoom(L)); }
+async function initTiled(L){
+  const d={type:"point",tiled:true,rows:[],tiles:new Map(),inflight:new Set(),capped:new Set(),failed:new Map(),err:0,vis:[],more:0};
+  DATA.data[L.key]=d;
+  Object.assign(LAYER_STAT[L.key],{loading:false,loaded:0,fetched:0,complete:true,unit:"points"});
+  const O=ovOf(L); if(O){ try{ await ensureLayer(O); }catch(e){} }
+  scheduleTiles(true); return d;
+}
+function scheduleTiles(now){ if(TILE_T) clearTimeout(TILE_T); TILE_T=setTimeout(refreshTiles, now?0:250); }
+function tileFields(L){ const top=p=>String(p||"").split(".")[0];
+  return [...new Set([L.posf,L.vf,L.titlef,L.tile.field].concat((L.dispf||[]).map(f=>f.field)).map(top).filter(Boolean))]; }
+function visibleCells(L){
+  let b=null; try{ b=deckgl.getViewports()[0].getBounds(); }catch(e){}
+  if(!b||!window.h3) return {cells:[],total:0};
+  const res=+(L.tile.res)||9, pad=res>=9?0.003:0.01, [w,s,e,n]=[b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad];
+  let cells=[]; try{ cells=h3.polygonToCells([[s,w],[s,e],[n,e],[n,w],[s,w]],res); }catch(e){ return {cells:[],total:0}; }
+  const cx=(w+e)/2, cy=(s+n)/2, d2=h=>{ const p=h3.cellToLatLng(h); return (p[1]-cx)**2+(p[0]-cy)**2; };
+  const max=+(L.tile.max_tiles)||48, total=cells.length;
+  if(cells.length>max) cells=cells.map(h=>[h,d2(h)]).sort((a,b)=>a[1]-b[1]).slice(0,max).map(x=>x[0]);
+  return {cells,total};
+}
+function rebuildTiled(L,d){
+  const rows=[]; for(const h of d.vis){ const t=d.tiles.get(h); if(t) for(const r of t) rows.push(r); }
+  d.rows=rows; LAYER_STAT[L.key]&&Object.assign(LAYER_STAT[L.key],{loaded:rows.length,fetched:rows.length});
+}
+async function refreshTiles(){
+  TILE_T=null; const L=LAYERS.find(l=>l.key===active), d=L&&DATA.data[L.key];
+  if(!L||!d||!d.tiled||!deckgl) return;
+  if(!tilesOn(L)){ if(d.vis.length||TILE_SIG){ d.vis=[]; d.rows=[]; TILE_SIG=""; render(); drawLayers(); } return; }
+  const {cells,total}=visibleCells(L); const sig=L.key+"|"+cells.join(",");
+  d.vis=cells; d.more=Math.max(0,total-cells.length);
+  if(sig!==TILE_SIG){ const was=TILE_SIG; TILE_SIG=sig; rebuildTiled(L,d); render(); if(!was) drawLayers(); }
+  const now=Date.now(), need=cells.filter(h=>!d.tiles.has(h)&&!d.inflight.has(h)&&!(now-(d.failed.get(h)||0)<15000));   // a failed cell waits 15 s
+  if(!need.length) return;
+  const lim=Math.max(1,Math.min(5000,+(L.tile.limit)||2000)), fields=tileFields(L);
+  const fetchOne=async h=>{ d.inflight.add(h);
+    try{ const r=await bridge("/bridge/query",{app_id:APPID,schema:L.src,filter:Object.assign({},L.flt||{},{[L.tile.field]:h}),limit:lim,fields});
+      if(!r||r.error) throw new Error("read");
+      const raw=(r.results||r.objects||[]).map(x=>x.object||x), pts=[];
+      for(const o of raw){ const c=posOf(getPath(o,L.posf)); if(!c) continue;
+        const dv=[]; for(const f of (L.dispf||[])){ const x=getPath(o,f.field); if(x==null||x==="") continue;
+          dv.push([f.label||String(f.field).replace(/_/g," "), typeof x==="number"?fmtFor(f.unit||"")(x):String(x)]); }
+        pts.push({_pt:1,c,v:getPath(o,L.vf),name:String(getPath(o,L.titlef)||""),dv,h}); }
+      d.tiles.set(h,pts); d.failed.delete(h); if(raw.length>=lim) d.capped.add(h); else d.capped.delete(h);
+    }catch(e){ d.err++; d.failed.set(h,Date.now()); }
+    finally{ d.inflight.delete(h); }
+    if(active===L.key&&d.vis.includes(h)){ rebuildTiled(L,d); render(); } };
+  for(let i=0;i<need.length;i+=6) await Promise.all(need.slice(i,i+6).map(fetchOne));   // six at a time, never a burst
+  if(active===L.key){ drawLayers(); render(); }                    // the list's "N in view" + the legend footer
+  if(d.tiles.size>400){ for(const k of [...d.tiles.keys()]){ if(d.tiles.size<=300) break; if(!d.vis.includes(k)) d.tiles.delete(k); } }
+}
+function tiledLayers(L,d){
+  const O=ovOf(L), od=O&&DATA.data[O.key], on=tilesOn(L), out=[];
+  if(od&&od.type==="hex") out.push(cellsLayer(O,od,{id:"cells-ov",alpha:on?0.15:1,pickable:!on}));
+  if(on) out.push(new deck.ScatterplotLayer({id:"tiles-"+L.key,data:d.rows,pickable:true,getPosition:r=>r.c,
+    getFillColor:r=>[...ptColor(L,r.v),235],radiusUnits:"meters",getRadius:3,radiusMinPixels:1.6,radiusMaxPixels:9,
+    stroked:view.zoom>=17,getLineColor:[255,255,255,220],lineWidthUnits:"pixels",getLineWidth:0.8,
+    updateTriggers:{getFillColor:[active]}}));
+  return out;
+}
+function tiledCounts(L,d){
+  const cnt={};
+  if(tilesOn(L)){ for(const r of d.rows){ const k=r.v==null?"":String(r.v); cnt[k]=(cnt[k]||0)+1; } return cnt; }
+  const O=ovOf(L), od=O&&DATA.data[O.key], oc=L.tile.overview_counts||{};
+  if(od&&od.rows) for(const [v,f] of Object.entries(oc)){ let t=0; for(const c of od.rows){ const x=c.a&&c.a[f]; if(typeof x==="number") t+=x; } cnt[v]=t; }
+  return cnt;
+}
+function asOf(L){ const O=ovOf(L), od=O&&DATA.data[O.key]; let m="";
+  if(od&&od.rows) for(const c of od.rows){ const t=c.a&&c.a.observed_at; if(t&&t>m) m=t; } return m?String(m).slice(0,10):""; }
+function tiledHead(L,d){
+  const on=tilesOn(L), n=d.rows.length;
+  return `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">${esc(L.label)} · ${on?n.toLocaleString("en-IN")+" in view":"whole area"}</div>`; }
+function tiledFoot(L,d){
+  const on=tilesOn(L), mz=minZoom(L), a=asOf(L), bits=[];
+  if(!on) bits.push(`Zoom in to see each one (from zoom ${mz}). Click a cell to go there.`);
+  else { if(d.inflight.size) bits.push(`loading ${d.inflight.size} more cell${d.inflight.size>1?"s":""}…`);
+    if(d.more) bits.push(`${d.more} more cells around the edge — zoom in or move to see them`);
+    const cap=d.vis.filter(h=>d.capped.has(h)).length; if(cap) bits.push(`${cap} cell${cap>1?"s":""} show only the first ${(+L.tile.limit||2000).toLocaleString("en-IN")}`);
+    if(d.err) bits.push(`${d.err} cell read${d.err>1?"s":""} failed — retried when you move the map (after 15 s)`); }
+  if(a) bits.push("counts as of "+a);
+  return `<div class="tfoot">${bits.map(esc).join("<br>")}${!on?`<button class="tzoom" id="tzoom">Zoom in here</button>`:""}</div>`; }
+document.addEventListener("click",e=>{ if(e.target&&e.target.id==="tzoom"){ const L=LAYERS.find(l=>l.key===active);
+  view={...view,zoom:Math.max(view.zoom,minZoom(L)+0.6),transitionDuration:600}; deckgl.setProps({initialViewState:view});
+  setTimeout(()=>scheduleTiles(true),700); } });
+function cellPanelTiles(p){                                        // the drilled cell: open its records / their counts
+  if(!drillCell) return; const A=LAYERS.find(l=>l.key===active); if(!A) return;
+  const T=A.tile?A:LAYERS.find(l=>l.tile&&l._ov===A); if(!T) return;
+  const d=DATA.data[T.key], t=d&&d.tiles&&d.tiles.get(drillCell.h3);
+  let h=`<div class="kv sep"><span>${esc(T.short||T.label)}</span>`;
+  if(A!==T) h+=`<button class="tgl" id="cptiles">Show each one</button></div>`;
+  else if(!t) h+=`<span class="muted">loading…</span></div>`;
+  else { h+=`<b>${t.length.toLocaleString("en-IN")}</b></div>`; const c={}; t.forEach(r=>{ const k=r.v==null?"":String(r.v); c[k]=(c[k]||0)+1; });
+    h+=Object.keys(c).map(k=>`<div class="kv"><span><i class="dotc" style="background:rgb(${ptColor(T,k||null).join(",")})"></i>${esc(ptLabel(T,k||null))}</span><b>${c[k].toLocaleString("en-IN")}</b></div>`).join(""); }
+  p.insertAdjacentHTML("beforeend",h);
+  const b=$("cptiles"); if(b) b.onclick=async()=>{ active=T.key; await ensureLayer(T); drawLayers(); render(); scheduleTiles(true); cellPanel(); };
+}
+// ── AREA BREAKDOWN ──
+function bdOf(L){ return (L&&(L.bd||(ovOf(L)&&ovOf(L).bd)))||null; }
+async function bdLoad(L,bd,li){
+  const k=L.key+"|"+li; if(BD[k]) return BD[k]; BD[k]={loading:true,rows:[]};
+  const lv=bd.levels[li], ms=(bd.metrics||[]).map(m=>m.field), fields=[bd.area_field,bd.label_field].concat(ms).filter(Boolean);
+  try{ const r=await bridge("/bridge/query",{app_id:APPID,schema:bd.schema,filter:lv.filter||{},limit:2000,fields});
+    BD[k]={rows:(r.results||r.objects||[]).map(x=>x.object||x)}; }catch(e){ BD[k]={rows:[],err:true}; }
+  if(bd.total_filter&&!BD[L.key+"|t"]){ try{ const r=await bridge("/bridge/query",{app_id:APPID,schema:bd.schema,filter:bd.total_filter,limit:1,fields});
+    BD[L.key+"|t"]=((r.results||[])[0]||{}).object||null; }catch(e){} }
+  return BD[k];
+}
+const BDS={};                                                      // per layer: {li, mi, all}
+function drawBreakdown(L){
+  const el=$("bdpanel"); if(!el) return; const bd=bdOf(L);
+  if(!bd||!Array.isArray(bd.levels)||!bd.levels.length||!(bd.metrics||[]).length){ el.hidden=true; el.dataset.k=""; return; }
+  const st=BDS[L.key]=BDS[L.key]||{li:0,mi:0,all:false}, lv=bd.levels[st.li], m=bd.metrics[st.mi];
+  const data=BD[L.key+"|"+st.li];
+  if(!data){ el.hidden=false; el.innerHTML=`<p class="rail-h">${esc(bd.title||"By area")}</p><div class="muted">loading…</div>`;
+    bdLoad(L,bd,st.li).then(()=>{ if(active===L.key) drawBreakdown(L); }); return; }
+  const key=[L.key,st.li,st.mi,st.all,data.rows.length,AREA_HI&&AREA_HI.label].join("|"); if(el.dataset.k===key&&!el.hidden) return; el.dataset.k=key;
+  const f=fmtFor(m.unit||""), asc=m.order==="asc", val=o=>{ const x=getPath(o,m.field); return typeof x==="number"?x:null; };
+  const rows=data.rows.filter(o=>val(o)!=null).sort((a,b)=>asc?val(a)-val(b):val(b)-val(a));
+  const mx=Math.max(1e-9,...rows.map(o=>Math.abs(val(o)))), show=st.all?rows:rows.slice(0,10);
+  const tot=BD[L.key+"|t"], tv=tot&&getPath(tot,m.field);
+  el.hidden=false;
+  el.innerHTML=`<p class="rail-h" style="margin-bottom:6px">${esc(bd.title||"By area")}</p>
+    <div class="bdtabs">${bd.levels.map((x,i)=>`<button data-li="${i}" class="${i===st.li?"on":""}">${esc(x.label||("Level "+(i+1)))}</button>`).join("")}</div>
+    <select class="bdsel" id="bdm" aria-label="Rank by">${bd.metrics.map((x,i)=>`<option value="${i}"${i===st.mi?" selected":""}>${esc(x.label||x.field)}</option>`).join("")}</select>
+    ${typeof tv==="number"?`<div class="bdtot">${esc(bd.total_label||"Whole area")}: <b>${esc(f(tv))}</b></div>`:""}
+    <div class="bdlist">${show.map((o,i)=>{ const a=getPath(o,bd.area_field), on=AREA_HI&&AREA_HI.key===st.li+"|"+a;
+      return `<button class="bdrow${on?" on":""}" data-i="${i}" title="Outline it on the map"><span class="bdl">${esc(getPath(o,bd.label_field)||a||"")}</span><span class="bdv">${esc(f(val(o)))}</span><i style="width:${Math.round(100*Math.abs(val(o))/mx)}%"></i></button>`; }).join("")||'<div class="muted">no areas yet</div>'}</div>
+    ${rows.length>10?`<button class="bdmore" id="bdmore">${st.all?"Show the first 10":"Show all "+rows.length}</button>`:""}
+    ${data.err?'<div class="muted">could not load the areas</div>':""}`;
+  el.querySelectorAll(".bdtabs button").forEach(b=>b.onclick=()=>{ st.li=+b.dataset.li; AREA_HI=null; el.dataset.k=""; drawBreakdown(L); render(); });
+  $("bdm").onchange=e=>{ st.mi=+e.target.value; el.dataset.k=""; drawBreakdown(L); };
+  if($("bdmore")) $("bdmore").onclick=()=>{ st.all=!st.all; el.dataset.k=""; drawBreakdown(L); };
+  el.querySelectorAll(".bdrow").forEach(b=>b.onclick=()=>selectArea(L,bd,st.li,show[+b.dataset.i]));
+}
+function selectArea(L,bd,li,o){
+  const lv=bd.levels[li], a=getPath(o,bd.area_field), k=li+"|"+a;
+  if(AREA_HI&&AREA_HI.key===k){ AREA_HI=null; $("bdpanel").dataset.k=""; render(); return; }
+  const CL=L.geom==="point"?ovOf(L):L, cd=CL&&DATA.data[CL.key];
+  const cells=(cd&&cd.rows||[]).filter(c=>c.a&&lv.cell_field&&String(c.a[lv.cell_field])===String(a));
+  AREA_HI={key:k,label:String(getPath(o,bd.label_field)||a),cells:cells.map(c=>c.h3)};
+  if(cells.length){ let w=1e9,s=1e9,e=-1e9,n=-1e9; for(const c of cells){ const p=c.c||[]; if(p.length<2) continue;
+      w=Math.min(w,p[0]);e=Math.max(e,p[0]);s=Math.min(s,p[1]);n=Math.max(n,p[1]); }
+    if(w<1e9){ const fv=fitView([w-0.004,s-0.004,e+0.004,n+0.004]); view={...view,...fv,zoom:Math.min(fv.zoom,minZoom(L)-1.5),pitch:view.pitch||0,transitionDuration:700};
+      deckgl.setProps({initialViewState:view}); } }
+  else setBusy("No map cells carry "+AREA_HI.label+" yet"), setTimeout(()=>setBusy(null),2200);
+  $("bdpanel").dataset.k=""; render();
+}
+function areaHiLayer(){
+  if(!AREA_HI||!AREA_HI.cells.length||!window.h3) return null;
+  const data=AREA_HI.cells.map(h=>{ try{ return {poly:h3.cellToBoundary(h,true)}; }catch(e){ return null; } }).filter(Boolean);
+  return new deck.PolygonLayer({id:"area-hi",data,getPolygon:d=>d.poly,stroked:true,filled:true,getFillColor:[250,204,21,30],
+    getLineColor:[250,204,21,255],lineWidthUnits:"pixels",getLineWidth:1.6,pickable:false,updateTriggers:{getPolygon:[AREA_HI.key]}});
 }
 function setBusy(msg){ const b=$("busy"); if(!b) return; if(!msg){ b.hidden=true; return; } b.textContent=msg; b.hidden=false; }
 // ── Registry-driven layer TREE ─────────────────────────────────────────────────────────────────
@@ -2100,7 +2335,7 @@ async function tourWard(st,id,prog){
   if(window.setAskPin) setAskPin([...cells]);
   await ensureOverlay("facilities");
   // V2 (0.4.10): a failed request is retried once and reported — never silently shown as "no buildings".
-  const cellFetch=async h=>{ try{ const d=await bridge("/bridge/query",{app_id:APPID,schema:"geo.building",filter:{h3_id:h},limit:20000});
+  const cellFetch=async h=>{ try{ const d=await bridge("/bridge/query",{app_id:APPID,schema:"geo.building",filter:{h3_id:h},limit:20000,fields:BLD_FIELDS});
       if(d&&!d.error) return {rows:(d.results||d.objects||[]).map(x=>x.object||x),ok:true}; }catch(e){}
       return {rows:[],ok:false}; };
   const cellList=[...cells], got=await Promise.all(cellList.map(cellFetch));
@@ -2265,7 +2500,7 @@ function drawLayers(){
         if(!sopen) continue; }
       for(const it of items){
         if(it.t==="layer"){ const L=it.L, d=DATA.data[L.key], n=d?d.rows.length:0, on=L.key===active, pin=explainKey===L.key;
-          const meta = d?`${n} ${d.type==="path"?"segments":d.type==="point"?"points":"cells"}`:"";
+          const meta = d?(d.tiled?(tilesOn(L)?`${n.toLocaleString("en-IN")} in view`:`zoom in to see each`):`${n} ${d.type==="path"?"segments":d.type==="point"?"points":"cells"}`):"";   // 0.4.15
           html+=`<button class="layer-btn ${on?"on":""} ${pin?"pin":""}" data-k="${L.key}">
             <span class="swatch" style="background:${rampCSS(layerRamp(L)).replace('90deg','135deg')}"></span>
             <span class="lb"><b>${esc(L.label)}</b>${meta?`<span>${meta}</span>`:""}</span></button>`;
@@ -2390,7 +2625,8 @@ function fitView(bbox){
     parent:$("map"), initialViewState:view, controller:true, useDevicePixels:false,
     views:[new deck.MapView({repeat:false})],
     onViewStateChange:({viewState})=>{ const z0=view&&view.zoom; view=viewState;   // lake names appear from zoom 13
-      if(active==="water.lake_cell"&&((z0>=13)!==(viewState.zoom>=13))) render(); },
+      if(active==="water.lake_cell"&&((z0>=13)!==(viewState.zoom>=13))) render();
+      scheduleTiles(); },                                          // 0.4.15: a tiled layer reads the cells now in view
     onHover:info=>tip(info),
     getCursor:({isDragging})=>isDragging?"grabbing":"grab",
     layers:[]
@@ -2424,6 +2660,7 @@ function fitView(bbox){
   };
   const g=$("app");
   $("togL").onclick=()=>{g.classList.toggle("lc0");$("togL").textContent=g.classList.contains("lc0")?"›":"‹";};
+  try{ if(matchMedia("(max-width:640px)").matches){ g.classList.add("lc0"); $("togL").textContent="›"; } }catch(e){}   // 0.4.15
   $("togR").onclick=()=>{g.classList.toggle("rc0");$("togR").textContent=g.classList.contains("rc0")?"‹":"›";};
   $("togR").textContent=g.classList.contains("rc0")?"‹":"›";   // right rail (Coverage & trust) starts collapsed
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") exitDrill(); });
